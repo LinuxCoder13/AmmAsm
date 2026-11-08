@@ -252,3 +252,28 @@ else
 fi
 
 rm -rf test.asm aasm_asm a.o a.bin
+
+
+# LZMA_APX 1.0
+
+printf "%-45s" 'Building | Running "LZMA"...'
+
+if "$AASM" LZMA/lzma.asm -c lzma.o >/dev/null 2>&1 &&
+   gcc -no-pie -nostartfiles lzma.o -lc -o lzma_apx ; then
+    echo -n "[OK] "
+else
+    echo -n "[FAIL]"
+    exit 1
+fi
+
+if [ ! -x "$HOME/intel/sde/sde64" ]; then
+    echo "[SKIP] SDE64 not found"
+elif "$HOME/intel/sde/sde64" -future -- ./lzma_apx test >/dev/null 2>&1; then
+    echo "[OK]"
+else
+    status=$?
+    echo "[FAIL]"
+    exit "$status"
+fi
+
+rm -rf lzma.o lzma_apx

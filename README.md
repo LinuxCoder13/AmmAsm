@@ -40,6 +40,8 @@ AmmAsm is a handwritten x86-64 assembler designed for simplicity and clarity, ed
 
 9) Added rewritten AmmAsm 1.0 to assembly test by using APX, see `./tests/APX_AmmAsm1.0/README.md` 
 
+10) Added APX LZMA test
+
 ---
 
 ## Advanced APX (Advance Performance Extension) Support

@@ -157,8 +157,11 @@ m_imm64      db "AmmAsm: Cannot MOV imm64 to memory directly (no such opcode). O
 m_noout      db "AmmAsm: Failed to create output.bin", 10, 0
 m_divzero    db "AmmAsm: division by zero in expression", 10, 0
 
+fmt_bench db "Core TSC ticks: %llu", 10, 0
+
 section .bss
 
+t0 resq 1
 ;  typedef struct { char* value; int type; int line; } Token;
 tokens     resb 16384            ; 16 bytes * 1024 tokens
 ast        resb 524288           ; 512 bytes * 1024 nodes
@@ -2207,6 +2210,12 @@ Ammcompiler:
 ;     rbx = argv   r12 = line count   r13 = input FILE*   r14 = output FILE*   r15 = i
 ; ============================================================================
 _start:
+    lfence
+    rdtsc
+    shl rdx, 32
+    or rax, rdx
+    mov [b=t0], rax              ; старт TSC
+
     mov rax, [b=rsp]             ; argc
     lea rbx, [b=rsp, d=8]        ; argv
     cmp rax, 2
@@ -2256,9 +2265,24 @@ _start:
     call Ammcompiler
     mov rdi, r14
     call fclose
+
+    lfence
+    rdtsc
+    shl rdx, 32
+    or rax, rdx
+    mov rcx, [b=t0]
+    sub rax, rcx
+    mov r15, rax                 ; r15 (i) уже не нужен, callee-saved, переживёт printf
+
     lea rdi, [b=fmt_ok]
     mov esi, [b=pc]
     xor eax, eax
     call printf
+
+    lea rdi, [b=fmt_bench]
+    mov rsi, r15
+    xor eax, eax
+    call printf
+
     xor rdi, rdi
     call exit
