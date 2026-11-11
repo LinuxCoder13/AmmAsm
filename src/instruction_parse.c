@@ -2461,7 +2461,8 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
 
         // Fuck you intel...
         if(only_can_be_evex){
-            if((insn->vector_form & FORM_SCALAR) && (a->type != O_XMM || b->type != O_XMM  || c->type != O_XMM)) goto error;
+            if((insn->vector_form & FORM_SCALAR) && (a->type != O_XMM || b->type != O_XMM  || (c->type != O_XMM && c->type != O_MEM))) goto error;
+            if(insn->tuple == TUPLE_T1 && broatcast) goto error;
             if(insn->sae == SAE && (sae & 0b00011110)) goto error; /* Look src/encoder.c line 1145*/
             if(insn->sae == ER && (sae & 0b00000001)) goto error;
             if(insn->sae == NO_DECORATOR && sae) goto error;
@@ -2550,7 +2551,8 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
 
         else if(need_evex){
             if(!avx512f_defined) {fprintf(stderr, "AmmAsm:%d: Warn: program uses general AVX-512, but current CPU does't support it(might give #UD)\n", node->line);}
-            if((insn->vector_form & FORM_SCALAR) && (a->type != O_XMM || b->type != O_XMM  || c->type != O_XMM)) goto error;
+            if((insn->vector_form & FORM_SCALAR) && (a->type != O_XMM || b->type != O_XMM  || (c->type != O_XMM && c->type != O_MEM))) goto error;
+            if(insn->tuple == TUPLE_T1 && broatcast) goto error;
             if(insn->sae == SAE && (sae & 0b00011110)) goto error;
             if(insn->sae == ER && (sae & 1)) goto error;
             if(insn->sae == NO_DECORATOR && sae) goto error;
@@ -2678,7 +2680,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
         }
 
         else{ // AVX
-            if((insn->vector_form & FORM_SCALAR) && (a->type != O_XMM || b->type != O_XMM  || c->type != O_XMM)) goto error;
+            if((insn->vector_form & FORM_SCALAR) && (a->type != O_XMM || b->type != O_XMM  || (c->type != O_XMM && c->type != O_MEM))) goto error;
             if(sae)goto error;
             // reg, reg, reg
             if(form & FORM_RRR && (a->type == O_XMM && b->type == O_XMM &&  c->type == O_XMM) ||
