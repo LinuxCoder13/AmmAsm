@@ -2522,6 +2522,25 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                     *pc += *s;
             }
 
+            // mem, reg  
+            else if(form & FORM_MR && ((b->type == O_XMM || b->type == O_YMM || b->type == O_ZMM) && a->type == O_MEM)){
+                    node->ins.pc = *pc;
+                    AddrExpr *mem = &a->addr;
+                if(sae){fprintf(stderr, "AmmAsm:%d: SAE is only valid for register-to-register form\n", node->line); exit(1);}
+                if(evex_z) {fprintf(stderr, "AmmAsm:%d: Can't use zero mask for '%s' instruction\n", node->line, cmd); exit(1);}
+
+                opcode = !strncmp(cmd, "vmovdq", 6) ? opcode+16 : 
+                         !strncmp(cmd, "vmov", 4)   ? opcode+1  :
+                          opcode;
+                    *s = encode_avx512_reg_reg_rm( machine_code, opcode, find_xmm_index(b->reg), 0, mem,evex_map, 
+                        node->ins.operands[1].imm_sz == 16 ? EVEX_XMM :
+                        node->ins.operands[1].imm_sz == 32 ? EVEX_YMM :
+                        a->type == O_XMM ? EVEX_XMM : 
+                        a->type == O_YMM ? EVEX_YMM : EVEX_ZMM,
+                        evex_pp, W, evex_aaa, evex_z, eff_typle, broatcast);
+                    *pc += *s;
+            }
+
         }
 
         else if(only_can_be_vex){
@@ -2668,7 +2687,11 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                     AddrExpr *mem = &a->addr;
                 if(sae){fprintf(stderr, "AmmAsm:%d: SAE is only valid for register-to-register form\n", node->line); exit(1);}
                 if(evex_z) {fprintf(stderr, "AmmAsm:%d: Can't use zero mask for '%s' instruction\n", node->line, cmd); exit(1);}
-                    *s = encode_avx512_reg_reg_rm( machine_code, !strncmp(cmd, "vmov", 4) ? opcode+1 : opcode, find_xmm_index(b->reg), 0, mem,evex_map, 
+
+                opcode = !strncmp(cmd, "vmovdq", 6) ? opcode+16 : 
+                         !strncmp(cmd, "vmov", 4)   ? opcode+1  :
+                          opcode;
+                *s = encode_avx512_reg_reg_rm( machine_code, opcode, find_xmm_index(b->reg), 0, mem,evex_map, 
                         node->ins.operands[1].imm_sz == 16 ? EVEX_XMM :
                         node->ins.operands[1].imm_sz == 32 ? EVEX_YMM :
                         a->type == O_XMM ? EVEX_XMM : 
@@ -2740,7 +2763,11 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                 node->ins.pc = *pc;
                 AddrExpr *mem = &a->addr; 
                 if((mem->base >> 4) & 1 || (mem->index >> 4) & 1) {fprintf(stderr, "AmmAsm:%d: Can't encode AVX1/2 with APX registers yet\n", node->line); goto error; }
-                *s = encode_avx_reg_reg_mem(machine_code, !strncmp(cmd, "vmov", 4) ? opcode+1 : opcode, 
+                opcode = !strncmp(cmd, "vmovdq", 6) ? opcode+16 : 
+                         !strncmp(cmd, "vmov", 4)   ? opcode+1  :
+                         opcode;
+
+                *s = encode_avx_reg_reg_mem(machine_code, opcode, 
                     find_xmm_index(b->reg), 
                     0,
                     mem,

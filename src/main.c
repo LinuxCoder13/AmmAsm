@@ -6,7 +6,7 @@
 #include "main.h"
 #define VERSION "3.0.2"
 
-void compiler(uint8_t *text, int *textsize, int *textcap, uint64_t *e_entry) {
+void compiler(uint8_t **text, int *textsize, int *textcap, uint64_t *e_entry) {
     if (!text) return;
  
     // of text
@@ -36,13 +36,13 @@ void compiler(uint8_t *text, int *textsize, int *textcap, uint64_t *e_entry) {
                 if (ast[i].type == AST_BSS_RES) {
                     if (!obj_file) {
                         char * zeros = calloc(ast[i].machine_code_len, 1);
-                        text = appendARR(textsize, textcap, text, zeros, ast[i].machine_code_len);
+                        *text = appendARR(textsize, textcap, *text, zeros, ast[i].machine_code_len);
                         free(zeros);
                     }
                     break;
                 }
                 
-                text = appendARR(textsize, textcap, text, ast[i].machine_code, ast[i].machine_code_len);
+                *text = appendARR(textsize, textcap, *text, ast[i].machine_code, ast[i].machine_code_len);
                 break;
         }
     }
@@ -80,7 +80,7 @@ void handl_pipeline(int argc, char **argv){
     
     FILE *output = fopen(argv[1], "wb");
  
-    compiler(text, &textsize, &textcap, &entry_point);
+    compiler(&text, &textsize, &textcap, &entry_point);
     DEBUG_PRINT_AST();
     // mini driver
     flsz += pe32plus ?  PEgenfile(output, entry_point, text, textsize, pie_mode)  : 

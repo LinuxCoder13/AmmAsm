@@ -149,11 +149,9 @@ int GenObjElfFile(FILE *fl, const char *src_filename) {
  
     uint64_t text_start_pc = 0;
 
+    // Get virt addr(PC) of where .text section starts
     if (text_start_idx >= 0) {
-        for (int i = text_start_idx + 1; i < ast_len; i++) {
-            if (ast[i].type == AST_SECTION) break;
-            text_start_pc = ast[text_start_idx].section.vadress;
-        }
+        text_start_pc = ast[text_start_idx].section.vadress;
     }
 
     /* Walk .data section: accumulate byte offset per label */
@@ -162,6 +160,7 @@ int GenObjElfFile(FILE *fl, const char *src_filename) {
         for (int i = data_start_idx + 1; i < ast_len; i++) {
             if (ast[i].type == AST_SECTION) break;
             if (ast[i].type == AST_LABEL) {
+                // Important hack: here .address is used to store offset insted of .vaddress, because the .vaddress is used in reloc to accumulate addend
                 ast[i].label.adress  = off;   /* section-relative offset */
             }
             if (ast[i].machine_code_len > 0 &&
@@ -203,7 +202,8 @@ int GenObjElfFile(FILE *fl, const char *src_filename) {
      *   [0] STT_FILE  (source filename)
      *   [1] STT_SECTION for .data  (shndx=1)
      *   [2] STT_SECTION for .text  (shndx=2)
-     *   [3..N-1] local labels (STB_LOCAL)
+     *   [3] STT_SECTION for .bss   (shndx=3)
+     *   [4..N-1] local labels (STB_LOCAL)
      *   [N..]    global labels (STB_GLOBAL) – currently all are local
      *            (_start is allways global)
      *
