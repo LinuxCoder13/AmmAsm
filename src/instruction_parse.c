@@ -1174,7 +1174,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
             node->ins.pc = *pc;
 
             uint8_t reg = reg_index(a);
-            *s = encode_push_reg(machine_code, reg, operand_bits(a));
+            *s = encode_push_reg(machine_code, reg, operand_bits(a), 0);
 
             *pc += *s;
         }
@@ -1212,7 +1212,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
             node->ins.pc = *pc;
 
             uint8_t reg = reg_index(a);
-            *s = encode_pop_reg(machine_code, reg, operand_bits(a));
+            *s = encode_pop_reg(machine_code, reg, operand_bits(a), 0);
 
             *pc += *s;
         }
@@ -1222,7 +1222,8 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
 
     // APX
     else if(!strcmp(cmd, "push2") || !strcmp(cmd, "push2p") ||
-            !strcmp(cmd, "pop2")  || !strcmp(cmd, "pop2p")){
+            !strcmp(cmd, "pop2")  || !strcmp(cmd, "pop2p") ||
+            !strcmp(cmd, "pushp") || !strcmp(cmd, "popp")){
         
         uint8_t W;
         uint8_t opcode; 
@@ -1232,6 +1233,8 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
         if(!strcmp(cmd, "push2p")){W=1; opcode=0xFF; digit_group=6;}
         if(!strcmp(cmd, "pop2")){W=0; opcode=0x8F; digit_group=0;}
         if(!strcmp(cmd, "pop2p")){W=1; opcode=0x8F; digit_group=0;}
+        if(!strcmp(cmd, "pushp")){W=1; opcode=0x50;}
+        if(!strcmp(cmd, "popp")) {W=1; opcode=0x58;}
 
         if(a->type == O_REG64 && b->type == O_REG64 && c->type == O_NONE){
             node->ins.pc = *pc;
@@ -1243,6 +1246,15 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
             if((!strcmp(cmd, "pop2") || !strcmp(cmd, "pop2p")) && b64 == v64) goto error;
 
             *s = encode_push2_pop2_P_b64_v64(machine_code, opcode, b64, v64, digit_group, W);
+            *pc += *s;
+        }
+
+        else if(a->type == O_REG64 && b->type == O_NONE){
+            node->ins.pc = *pc;
+
+            uint8_t reg = find_reg64_index(a->reg);
+            if(opcode==0x50)*s = encode_push_reg(machine_code, reg, 64, 1);
+            else            *s = encode_pop_reg(machine_code, reg, 64, 1);
             *pc += *s;
         }
     }
@@ -2262,6 +2274,44 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
             *pc += *s;
         }
 
+        else if (!strcmp(cmd, "movq")) {
+
+            // xmm, xmm
+            if (a->type == O_XMM && b->type == O_XMM && c->type == O_NONE) {
+                node->ins.pc = *pc;
+                *s = encode_two_byte_opcode_reg(machine_code, 0x7E, find_xmm_index(a->reg), find_xmm_index(b->reg), 128, 0xF3);
+                *pc += *s;
+            }
+
+            // xmm, [mem]
+            else if (a->type == O_XMM && b->type == O_MEM && c->type == O_NONE) {
+                node->ins.pc = *pc;
+                *s = encode_inst_reg_rm2(machine_code, 0x7E, find_xmm_index(a->reg), &b->addr, 128, 0xF3);
+                *pc += *s;
+            }
+
+            // [mem], xmm
+            else if (a->type == O_MEM && b->type == O_XMM && c->type == O_NONE) {
+                node->ins.pc = *pc;
+                *s = encode_inst_reg_rm2(machine_code, 0xD6, find_xmm_index(b->reg), &a->addr, 128, 0x66);
+                *pc += *s;
+            }
+
+            // xmm, r64
+            else if (a->type == O_XMM && b->type == O_REG64 && c->type == O_NONE) {
+                node->ins.pc = *pc;
+                *s = encode_xmm_or_r64__xmm_or_r64(machine_code, find_xmm_index(a->reg), find_reg64_index(b->reg), 0);
+                *pc += *s;
+            }
+
+            // r64, xmm
+            else if (a->type == O_REG64 && b->type == O_XMM && c->type == O_NONE) {
+                node->ins.pc = *pc;
+                *s = encode_xmm_or_r64__xmm_or_r64(machine_code, find_reg64_index(a->reg), find_xmm_index(b->reg), 1);
+                *pc += *s;
+            }
+        }
+
         // xmm, xmm
         else if (a->type == O_XMM && b->type == O_XMM && c->type == O_NONE) {
             node->ins.pc = *pc;
@@ -2277,49 +2327,12 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
             *pc += *s;
         }
 
-        else if (!strcmp(cmd, "movq")) {
-
-            // xmm, xmm
-            if (a->type == O_XMM && b->type == O_XMM && c->type == O_NONE) {
-                node->ins.pc = *pc;
-                *s = encode_two_byte_opcode_reg(machine_code, 0x7E, find_xmm_index(a->reg), find_xmm_index(b->reg), 128, 0xF3);
-                *pc += *s;
-            }
-
-            // xmm, [mem]
-            if (a->type == O_XMM && b->type == O_MEM && c->type == O_NONE) {
-                node->ins.pc = *pc;
-                *s = encode_inst_reg_rm2(machine_code, 0x7E, find_xmm_index(a->reg), &b->addr, 128, 0xF3);
-                *pc += *s;
-            }
-
-            // [mem], xmm
-            if (a->type == O_MEM && b->type == O_XMM && c->type == O_NONE) {
-                node->ins.pc = *pc;
-                *s = encode_inst_reg_rm2(machine_code, 0xD6, find_xmm_index(b->reg), &a->addr, 128, 0x66);
-                *pc += *s;
-            }
-
-            // xmm, r64
-            if (a->type == O_XMM && b->type == O_REG64 && c->type == O_NONE) {
-                node->ins.pc = *pc;
-                *s = encode_xmm_or_r64__xmm_or_r64(machine_code, find_xmm_index(a->reg), find_reg64_index(b->reg), 0);
-                *pc += *s;
-            }
-
-            // r64, xmm
-            if (a->type == O_REG64 && b->type == O_XMM && c->type == O_NONE) {
-                node->ins.pc = *pc;
-                *s = encode_xmm_or_r64__xmm_or_r64(machine_code, find_reg64_index(a->reg), find_xmm_index(b->reg), 1);
-                *pc += *s;
-            }
-        }
 
     }
 
 
     // весь ад здесь
-    // AVX1 / AVX2 / AVX-512 / AVX10.1 (Refactored version)
+    // AVX1 / AVX2 / AVX-512 / AVX10.1 (Refactored version Gen 2)
     else if(cmd[0] == 'v') {
         
         if(!avx2_defined) {fprintf(stderr, "AmmAsm:%d: Warn: program uses AVX2, but current CPU does't support it(might give #UD)\n", node->line);}
@@ -2341,12 +2354,14 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
             {"vcvtneeph2ps", 0xB0, VEX_PP_66, VEX_MAP_0F38,   0, 0, 2, 0, 0, 0, 1, FORM_RM, .sae = NO_DECORATOR},
             {"vcvtneobf162ps", 0xB0, VEX_PP_F2, VEX_MAP_0F38, 0, 0, 2, 0, 0, 0, 1, FORM_RM, .sae = NO_DECORATOR},
             {"vcvtneoph2ps", 0xB0, VEX_PP_NONE, VEX_MAP_0F38, 0, 0, 2, 0, 0, 0, 1, FORM_RM, .sae = NO_DECORATOR},
-            {"vcvtneps2bf16", 0x72, VEX_PP_F3, VEX_MAP_0F38, EVEX_PP_F3, EVEX_MAP_0F38, 2, 0, TUPLE_T1, 0, 0,FORM_RM | FORM_RR, .sae = NO_DECORATOR},
+            {"vcvtneps2bf16", 0x72, VEX_PP_F3, VEX_MAP_0F38, EVEX_PP_F3, EVEX_MAP_0F38, 2, 0, TUPLE_T1, 0, 0, FORM_RM | FORM_RR, .sae = NO_DECORATOR},
             {"vcvtpd2ps",  0x5A, VEX_PP_66,  VEX_MAP_0F, VEX_PP_66,  VEX_MAP_0F, 2, 1, TUPLE_HALF, 0, 0,FORM_RR | FORM_RM, .sae = ER},
             {"vcvtps2dq",  0x5B, VEX_PP_66,  VEX_MAP_0F, VEX_PP_66,  VEX_MAP_0F, 2, 0, TUPLE_HALF, 0, 0,FORM_RR | FORM_RM, .sae = ER},
             {"vcvtps2pd",  0x5A, VEX_PP_NONE,VEX_MAP_0F, VEX_PP_NONE,VEX_MAP_0F, 2, 0, TUPLE_HALF, 0, 0,FORM_RR | FORM_RM, .sae = SAE},
             {"vcvtps2ph", 0x1D, VEX_PP_66, VEX_MAP_0F3A, EVEX_PP_66, EVEX_MAP_0F3A, 3, 0, TUPLE_HALF, 0, 0, FORM_RRI | FORM_MRI, .sae = SAE},
             {"vcvtps2phx", 0x1D, 0, 0, EVEX_PP_66, EVEX_MAP_UNNAMED5, 2, 0, TUPLE_FULL, 1, 0,            FORM_RR | FORM_RM, .sae = ER},
+            {"vcvtsd2ss", 0x5A, VEX_PP_F2, VEX_MAP_0F, VEX_PP_F2, VEX_MAP_0F, 3, 1, TUPLE_HALF,   0, 0,  FORM_RRR | FORM_RRM, FORM_SCALAR, ER},
+            {"vcvtss2sd",  0x5A, VEX_PP_F3, VEX_MAP_0F, VEX_PP_F3, VEX_MAP_0F, 3, 0, TUPLE_HALF,  0, 0,  FORM_RRR | FORM_RRM, FORM_SCALAR, SAE},
             {"vcvttps2dq", 0x5B, VEX_PP_F3,  VEX_MAP_0F, VEX_PP_F3,  VEX_MAP_0F, 2, 0, TUPLE_HALF,0,0, FORM_RR | FORM_RM, .sae = SAE},
             {"vdivpd",  0x5E, VEX_PP_66,  VEX_MAP_0F, VEX_PP_66,  VEX_MAP_0F, 3, 1, TUPLE_FULL, 0,  0, FORM_RRR | FORM_RRM, .sae = ER},
             {"vdivps",  0x5E, VEX_PP_NONE,VEX_MAP_0F, VEX_PP_NONE,VEX_MAP_0F, 3, 0, TUPLE_FULL, 0,  0, FORM_RRR | FORM_RRM, .sae = ER},

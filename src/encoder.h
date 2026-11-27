@@ -179,9 +179,9 @@ extern uint8_t encode_group1_reg_reg(uint8_t *mash_code, uint8_t dest, uint8_t s
 extern uint8_t encode_imul_reg(uint8_t *mash_code, uint8_t reg, uint8_t sz);
 extern uint8_t encode_imul_reg_reg(uint8_t *mash_code, uint8_t src, uint8_t dest, uint8_t sz);
 extern uint8_t encode_imul_reg_reg_imm(uint8_t *mash_code, uint8_t dest, uint8_t src, uint64_t imm, uint8_t sz, int is_expr);
-extern uint8_t encode_push_reg(uint8_t *mash_code, uint8_t reg, uint8_t sz);
+extern uint8_t encode_push_reg(uint8_t *mash_code, uint8_t reg, uint8_t sz, uint8_t performance_hint);
 extern uint8_t encode_push2_pop2_P_b64_v64(uint8_t *mash_code, uint8_t opcode, uint8_t b64, uint8_t v64, uint8_t group_digit, uint8_t W);
-extern uint8_t encode_pop_reg(uint8_t *mash_code, uint8_t reg, uint8_t sz);
+extern uint8_t encode_pop_reg(uint8_t *mash_code, uint8_t reg, uint8_t sz, uint8_t performance_hint);
 extern uint8_t encode_div_or_idiv_reg(uint8_t* mash_code, uint8_t reg ,uint8_t src, uint8_t sz);
 extern uint8_t encode_group2_reg_imm(uint8_t* mash_code, uint8_t dest, uint8_t opcode, uint8_t group_digit, uint8_t imm, uint8_t sz);
 extern uint8_t encode_group2_reg_cl(uint8_t* mash_code, uint8_t dest, uint8_t opcode, uint8_t group_digit, uint8_t sz);

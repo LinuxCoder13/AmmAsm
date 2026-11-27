@@ -22,7 +22,7 @@ AmmAsm is a handwritten x86-64 assembler designed for simplicity and clarity, ed
 
 ## What's New in v3.0.x
 
-1) Added new instructions: `push2`, `pop2`, `push2p`, `pop2p`, `jmpabs`, `endbr64`, `CCMPcc`(set), `CTESTcc`(set), `CFCMOVcc`(set), `vpunpcklqdq`, `addsd`, `movsd`, `ucomisd`, `vmovdqu32`, `vmovdqu64`
+1) Added new instructions: `push2`, `pop2`, `push2p`, `pop2p`, `jmpabs`, `endbr64`, `CCMPcc`(set), `CTESTcc`(set), `CFCMOVcc`(set), `vpunpcklqdq`, `addsd`, `movsd`, `ucomisd`, `vmovdqu32`, `vmovdqu64`, `vcvtss2sd`, `vcvtsd2ss`, `pushp`, `popp`
 
 2) Added Advanced APX support
 

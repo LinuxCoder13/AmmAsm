@@ -523,7 +523,7 @@ uint8_t encode_inst_reg_rm2( uint8_t *machine_code, uint8_t opcode2, uint8_t reg
     int pos = 0;
     uint8_t is_apx = 0;
 
-    if((reg >> 4) & 1 && dst_sz == 128) return 0;
+    if((reg >> 4) & 1 && dst_sz == 128) return 0; // XMM16-XMM31 requires EVEX, so you should vector type of instruction
 
     switch (dst_sz) {
         case 64: rex |= REX_BASE | REX_W; break;
@@ -966,7 +966,7 @@ uint8_t encode_div_or_idiv_reg(uint8_t* mash_code, uint8_t reg ,uint8_t src, uin
 }
 
 
-uint8_t encode_push_reg(uint8_t *mash_code, uint8_t reg, uint8_t sz){
+uint8_t encode_push_reg(uint8_t *mash_code, uint8_t reg, uint8_t sz, uint8_t performance_hint){
     uint8_t legacy_prefix = 0x66;
     uint8_t rex2 = 0xD5;
     uint8_t rex = 0;
@@ -983,7 +983,7 @@ uint8_t encode_push_reg(uint8_t *mash_code, uint8_t reg, uint8_t sz){
         case 8: return 0;
         case 16: mash_code[pos++] = legacy_prefix; break;
         case 32: fprintf(stderr, "AmmAsm: instruction 'push' not supported 32-bit register in 64-bit mode\n"); return 0;
-        case 64: break; // no need rex.w
+        case 64: if(performance_hint) rex |= REX_W; break; 
     }
 
     if((src >> 4) & 1){
@@ -994,7 +994,7 @@ uint8_t encode_push_reg(uint8_t *mash_code, uint8_t reg, uint8_t sz){
 
     opcode += (src & 7);
 
-    if(is_apx){
+    if(is_apx || performance_hint){
         mash_code[pos++] = rex2;
         mash_code[pos++] = rex;
     }
@@ -1007,7 +1007,7 @@ uint8_t encode_push_reg(uint8_t *mash_code, uint8_t reg, uint8_t sz){
     return pos;
 }
 
-uint8_t encode_pop_reg(uint8_t *mash_code, uint8_t reg, uint8_t sz){
+uint8_t encode_pop_reg(uint8_t *mash_code, uint8_t reg, uint8_t sz, uint8_t performance_hint){
     uint8_t legacy_prefix = 0x66;
     uint8_t rex2 = 0xD5;
     uint8_t rex = 0;
@@ -1024,7 +1024,7 @@ uint8_t encode_pop_reg(uint8_t *mash_code, uint8_t reg, uint8_t sz){
         case 8: fprintf(stderr, "AmmAsm: instruction 'pop' not supported 8-bit register\n"); exit(1);
         case 16: mash_code[pos++] = legacy_prefix; break;
         case 32: fprintf(stderr, "AmmAsm: instruction 'pop' not supported 32-bit register in 64-bit mode\n"); exit(1);
-        case 64: break; // no need rex.w
+        case 64: if(performance_hint) rex |= REX_W; break;
     }
 
     if((src >> 4) & 1){
@@ -1035,7 +1035,7 @@ uint8_t encode_pop_reg(uint8_t *mash_code, uint8_t reg, uint8_t sz){
 
     opcode += (src & 7);
 
-    if(is_apx){
+    if(is_apx || performance_hint){
         mash_code[pos++] = rex2;
         mash_code[pos++] = rex;
     }
@@ -1389,18 +1389,21 @@ uint8_t encode_xmm_or_r64__xmm_or_r64(uint8_t* mash_code, uint8_t dest, uint8_t 
     uint8_t reg = src;
     uint8_t rm = dest;
 
-    if((rm  >> 3) & 1)rex |= REX_B;
-    if((reg >> 3) & 1)rex |= REX_R;
-    if((rm >> 4) & 1 || (reg >> 4) & 1){
+    uint8_t gpr = is_dest_isGPR ? rm : reg;
+    uint8_t xmm = !is_dest_isGPR ? rm : reg;
+
+    if((gpr  >> 3) & 1)rex |= REX_B;
+    if((xmm >> 3) & 1)rex |= REX_R;
+    if((gpr >> 4) & 1 || (xmm >> 4) & 1){
         if(CHECK_REX_BASE(rex)) rex = CLEAR_REX_BASE(rex);
         is_apx=1;
         
-        if((rm >> 4) & 1)rex |= REX2_B4;
-        if((reg >> 4)  & 1) return 0; // xmm16-xmm31 requires EVEX
+        if((gpr >> 4) & 1)rex |= REX2_B4;
+        if((xmm >> 4)  & 1) return 0; // xmm16-xmm31 requires EVEX
         rex |= REX2_M0; // 0x0F
     }
 
-    modrm = emit_modrm(0b11, reg, rm);
+    modrm = emit_modrm(0b11, xmm, gpr);
 
 
     mash_code[pos++] = 0x66;
@@ -1475,7 +1478,7 @@ uint8_t encode_avx_reg_reg_reg(uint8_t* mash_code, uint8_t opcode, uint8_t dest,
 
 
 uint8_t encode_avx_reg_reg_mem(uint8_t* mash_code, uint8_t opcode, uint8_t dest, uint8_t src1, AddrExpr *expr, uint8_t L, uint8_t pp, uint8_t mmmmm){
-    uint8_t is_2byte = !(mmmmm == VEX_MAP_0F && dest < 8 && expr->base < 8);
+    uint8_t is_2byte = !(mmmmm == VEX_MAP_0F && dest < 8 && expr->base < 8 && expr->index < 8);
     uint8_t vex1 = 0; 
     uint8_t vex2 = 0;
     uint8_t modrm = 0;
@@ -1598,7 +1601,7 @@ uint8_t encode_avx512_reg_reg_reg(uint8_t* mash_code, uint8_t opcode, uint8_t de
     P1 |= EVEX_PP(PP);
 
     P2 |= EVEX_Z(z);
-    
+
     /*
         == 5 bit flag(first 3 are reserved) ==
         0  0  0  0  0  0  0  0
@@ -1664,6 +1667,26 @@ uint8_t encode_avx512_reg_reg_rm(uint8_t* mash_code, uint8_t opcode,
 
     Modrm_SIB out = gen_modrm_sib_ex(src2, dest, disp_scale);
 
+
+    // New AVX* + EGPRs in EVEX model. I didn't find in manual so i will write it below
+
+    /*
+    
+        P0 -- [  R3 |  B3  |  X3  | R' | B4 | MMM ]
+        P1 -- [  W  | VVVV |  X4  |  PP ]
+        P2 -- [  Z  |  L'L | BCST | 'V | aaa ]
+        
+            Note: if instruction is 3 operands and 3rd operand is memory access with r16-r31 in either base or index field:
+                    B4 is not inversed 
+                    X4 is inversed
+                if instruction is 2 operand and 2rd operand is memory access with r16-r31 in either base or index field:
+                    vvvv = 1111 and v' = 1, else #UD
+                    B4 is not inversed 
+                    X4 is inversed
+            
+        WELCOME TO HEEEELL
+
+    */
 
     P0 |= EVEX_R((dest >> 3) & 1);
     P0 |= EVEX_B((src2->base >> 3) & 1);

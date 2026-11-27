@@ -18,7 +18,8 @@
 
 aasm
 aasm_rust
-
+binutils-gdb/
+rsasm/
 coverage/
 *.profraw
 *.profdata
