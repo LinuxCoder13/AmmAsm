@@ -1423,6 +1423,42 @@ uint8_t encode_xmm_or_r64__xmm_or_r64(uint8_t* mash_code, uint8_t dest, uint8_t 
     return pos;
 }
 
+uint8_t encode_vmovq_vmovd_xmm_reg(uint8_t* mash_code, uint8_t opcode, uint8_t dest, uint8_t src, uint8_t W){
+    uint8_t prefix = 0x62; // AmmAsm is imortal
+    uint8_t P0 = 0;
+    uint8_t P1 = 0;
+    uint8_t P2 = 0;
+    uint8_t modrm = 0;
+    int pos = 0;
+
+    P0 |= EVEX_R((dest >> 3) & 1);
+    P0 |= EVEX_B((src >> 3) & 1);
+    P0 |= EVEX_X((src >> 4) & 1);
+    P0 |= EVEX_ER((dest >> 4) & 1);
+    P0 |= ((src >> 4) & 1) ? EVEX_B4(1) : 0; // for R16 - R31
+    P0 |= EVEX_MMM(EVEX_MAP_0F);
+    
+    P1 |= EVEX_W(W);
+    P1 |= EVEX_VVVV(0);
+    P1 |= EVEX_INITP1_ONE;
+    P1 |= EVEX_PP(EVEX_PP_66);
+
+    P2 |= EVEX_Z(0);
+    P2 |= EVEX_EV(!(0)); 
+    P2 |= EVEX_A(0);
+
+    modrm = emit_modrm(0b11, dest, src);
+
+    mash_code[pos++] = prefix;
+    mash_code[pos++] = P0;
+    mash_code[pos++] = P1;
+    mash_code[pos++] = P2;
+    mash_code[pos++] = opcode;
+    mash_code[pos++] = modrm;
+
+    return pos;
+}
+
 void emit_vex(VEX *vex){
 
     uint8_t vex1 = 0;
@@ -1442,7 +1478,7 @@ void emit_vex(VEX *vex){
         vex1 |= VEX_B(vex->src2 >= 8);
         vex1 |= VEX_MMMMM(vex->mmmmm);
 
-        // vex2 |= VEX_W; // cpu ignored by cpu
+        vex2 |= VEX_W(vex->w);
         vex2 |= VEX_VVVV(vex->src1);
         vex2 |= VEX_L(vex->L); // vector sz (1 == ymm, 0 == xmm)
         vex2 |= VEX_PP(vex->PP);        
@@ -1452,15 +1488,15 @@ void emit_vex(VEX *vex){
     if(vex->is_2byte) vex->vex2 = vex2;
 }
 
-uint8_t encode_avx_reg_reg_reg(uint8_t* mash_code, uint8_t opcode, uint8_t dest, uint8_t src1, uint8_t src2, uint8_t L, uint8_t pp, uint8_t mmmmm){
-    uint8_t is_2byte = !(mmmmm == VEX_MAP_0F && src2 < 8);
+uint8_t encode_avx_reg_reg_reg(uint8_t* mash_code, uint8_t opcode, uint8_t dest, uint8_t src1, uint8_t src2, uint8_t L, uint8_t pp, uint8_t mmmmm, uint8_t W, uint8_t need_C4){
+    uint8_t is_2byte = !(mmmmm == VEX_MAP_0F && src2 < 8 && !need_C4);
     uint8_t vex1 = 0; 
     uint8_t vex2 = 0;
     uint8_t modrm = 0;
     int pos = 0; 
 
     VEX vex = { .is_2byte = is_2byte, .dest = dest, .src1 = src1, .src2 = src2, 
-                .r = (dest >= 8), .x = 1, .b = (src2 >= 8), 
+                .r = (dest >= 8), .x = 1, .b = (src2 >= 8), .w = W,
                 .mmmmm = mmmmm, .L = L, .PP = pp };
 
     emit_vex(&vex);
@@ -1477,8 +1513,8 @@ uint8_t encode_avx_reg_reg_reg(uint8_t* mash_code, uint8_t opcode, uint8_t dest,
 
 
 
-uint8_t encode_avx_reg_reg_mem(uint8_t* mash_code, uint8_t opcode, uint8_t dest, uint8_t src1, AddrExpr *expr, uint8_t L, uint8_t pp, uint8_t mmmmm){
-    uint8_t is_2byte = !(mmmmm == VEX_MAP_0F && dest < 8 && expr->base < 8 && expr->index < 8);
+uint8_t encode_avx_reg_reg_mem(uint8_t* mash_code, uint8_t opcode, uint8_t dest, uint8_t src1, AddrExpr *expr, uint8_t L, uint8_t pp, uint8_t mmmmm, uint8_t W, uint8_t need_C4){
+    uint8_t is_2byte = !(mmmmm == VEX_MAP_0F && dest < 8 && expr->base < 8 && expr->index < 8 && !need_C4);
     uint8_t vex1 = 0; 
     uint8_t vex2 = 0;
     uint8_t modrm = 0;
@@ -1486,7 +1522,7 @@ uint8_t encode_avx_reg_reg_mem(uint8_t* mash_code, uint8_t opcode, uint8_t dest,
 
     
     VEX vex = { .is_2byte = is_2byte, .dest = dest, .src1 = src1, .src2 = expr->base, 
-                .r = (dest >= 8), .x = expr->index, .b = (expr->base >= 8), 
+                .r = (dest >= 8), .x = expr->index, .b = (expr->base >= 8), .w = W,
                 .mmmmm = mmmmm, .L = L, .PP = pp };
 
     Modrm_SIB out = gen_modrm_sib(expr, dest);

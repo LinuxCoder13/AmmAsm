@@ -389,18 +389,18 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
 
             int reg = reg_index(b);
             int sz  = operand_bits(b);
-            uint8_t opcode = a->type == O_REG8 ? insn->op_mem_reg : insn->op_mem_reg8;
+            uint8_t opcode = b->type == O_REG8 ?  insn->op_mem_reg8 : insn->op_mem_reg;
             node->ins.pc = *pc;
 
             if(a->nf) *s = encode_NDD_APX_reg_reg_rm(machine_code, opcode,
-            reg,
-            0,
-            &a->addr,
-            EVEX_MAP_APX,
-            0,
-            sz == 16 ? EVEX_PP_66 : EVEX_PP_NONE , sz == 64, a->nf , EVEX_Z0, 0);
+                            reg,
+                            0,
+                            &a->addr,
+                            EVEX_MAP_APX,
+                            0,
+                            sz == 16 ? EVEX_PP_66 : EVEX_PP_NONE , sz == 64, a->nf , EVEX_Z0, 0);
 
-            *s = encode_inst_rm_rm( machine_code, reg, &a->addr, sz, opcode, 0,0);
+            else *s = encode_inst_rm_rm( machine_code, reg, &a->addr, sz, opcode, 0,0);
 
             *pc += *s;
         }
@@ -922,7 +922,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
     else if (!strcmp(cmd, "imul")) {
 
         if (a->type == O_REG64 || a->type == O_REG32 ||
-            a->type == O_REG16) {
+            a->type == O_REG16 || a->type == O_REG8) {
 
             int dest = reg_index(a);
             int sz = operand_bits(a);
@@ -2373,10 +2373,12 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
             {"vminsh",  0x5D, 0, 0, EVEX_PP_F3, EVEX_MAP_UNNAMED5, 3, 0, TUPLE_T1,              1,  0, FORM_RRR | FORM_RRM16 | FORM_RRM, FORM_SCALAR, SAE},
             {"vmovapd", 0x28, VEX_PP_66,  VEX_MAP_0F, VEX_PP_66,  VEX_MAP_0F, 2, 1, TUPLE_FULL, 0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
             {"vmovaps", 0x28, VEX_PP_NONE,VEX_MAP_0F, VEX_PP_NONE,VEX_MAP_0F, 2, 0, TUPLE_FULL, 0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
+            {"vmovd", 0x6E, VEX_PP_66, VEX_MAP_0F,   EVEX_PP_66, EVEX_MAP_0F, 2, 0, TUPLE_T1,   0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
             {"vmovdqa", 0x6F, VEX_PP_66,  VEX_MAP_0F, VEX_PP_66,  VEX_MAP_0F, 2, 1, TUPLE_FULL, 0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
             {"vmovdqu", 0x6F, VEX_PP_F3,  VEX_MAP_0F, VEX_PP_F3,  VEX_MAP_0F, 2, 0, TUPLE_FULL, 0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
             {"vmovdqu32", 0x6F, 0, 0, EVEX_PP_F3, EVEX_MAP_0F, 2, 0, TUPLE_FULL,                1,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
             {"vmovdqu64", 0x6F, 0, 0, EVEX_PP_F3, EVEX_MAP_0F, 2, 1, TUPLE_FULL,                1,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
+            {"vmovq", 0x6E, VEX_PP_66, VEX_MAP_0F,   EVEX_PP_66, EVEX_MAP_0F, 2, 3, TUPLE_T1,   0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
             {"vmovupd", 0x10, VEX_PP_66,  VEX_MAP_0F, VEX_PP_66,  VEX_MAP_0F, 2, 1, TUPLE_FULL, 0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
             {"vmovups", 0x10, VEX_PP_NONE,VEX_MAP_0F, VEX_PP_NONE,VEX_MAP_0F, 2, 0, TUPLE_FULL, 0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
             {"vmulpd",  0x59, VEX_PP_66,  VEX_MAP_0F, VEX_PP_66,  VEX_MAP_0F, 3, 1, TUPLE_FULL, 0,  0, FORM_RRR | FORM_RRM, .sae = ER},
@@ -2447,6 +2449,11 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
 
         uint8_t operands = insn->operands;
 
+        // W0 - 0 or ingnored
+        // W1 - 1
+        // W3 - require to encode with C4 to access W field
+        // why 3? because 3 in binary is 0b11 and encoder takes firts bit to encode w field
+        // I just wrote it to make refactoring simple in future :)
         uint8_t W = insn->W;
         
         uint8_t typle = insn->tuple;
@@ -2460,17 +2467,44 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
         uint8_t special_format = broatcast | sae;
 
         // ============
-        uint8_t ra = (a->type == O_XMM || a->type == O_YMM || a->type == O_ZMM) ? find_xmm_index(a->reg) : 0;
-        uint8_t rb = (b->type == O_XMM || b->type == O_YMM || b->type == O_ZMM) ? find_xmm_index(b->reg) : 0;
-        uint8_t rc = (c->type == O_XMM || c->type == O_YMM || c->type == O_ZMM) ? find_xmm_index(c->reg) : 0;
+        uint8_t ra = (a->type == O_XMM || a->type == O_YMM || a->type == O_ZMM) ? find_xmm_index(a->reg) : a->type == O_REG64 ? find_reg64_index(a->reg) : a->type == O_REG32 ? find_reg32_index(a->reg) : 0;
+        uint8_t rb = (b->type == O_XMM || b->type == O_YMM || b->type == O_ZMM) ? find_xmm_index(b->reg) : b->type == O_REG64 ? find_reg64_index(b->reg) : b->type == O_REG32 ? find_reg32_index(b->reg) : 0;
+        uint8_t rc = (c->type == O_XMM || c->type == O_YMM || c->type == O_ZMM) ? find_xmm_index(c->reg) : c->type == O_REG64 ? find_reg64_index(c->reg) : c->type == O_REG32 ? find_reg32_index(c->reg) : 0;
+
+        uint8_t rabase =0;
+        uint8_t raindex=0;
+        uint8_t rbbase =0;
+        uint8_t rbindex=0;
+        uint8_t rcbase =0;
+        uint8_t rcindex=0;
+
+        if(a->type == O_MEM){
+            if(a->addr.have_base) rabase = a->addr.base;
+            if(a->addr.have_index) rabase = a->addr.index;
+        }
+        else if(b->type == O_MEM){
+            if(b->addr.have_base) rbbase = b->addr.base;
+            if(b->addr.have_index) rbbase = b->addr.index;
+        }
+        else{
+            if(c->addr.have_base) rcbase  = c->addr.base;
+            if(c->addr.have_index) rcbase = c->addr.index;
+        }
 
         // @todo: Add APX support for EVEX-AVX*
         need_evex = need_evex ? need_evex : is_avx512( inst_uses_zmm(a->reg, b->reg, c->reg), 
                                                        broatcast, a->mask_reg, 
                                                        vector_reg_bigger_than_15(ra, rb, operands == 2 ? 0 : rc), 
-                                                       node->ins.operands[1].imm_sz, sae);
+                                                       node->ins.operands[1].imm_sz, sae, reg_in_mem_bigger_than_15( rabase, raindex,
+                                                                                                                     rbbase, rbindex,   
+                                                                                                                     rcbase, rcindex));
         // ============
+
         if((only_can_be_evex && only_can_be_vex) || (need_evex && only_can_be_vex)) goto error;
+
+        // ============
+        uint8_t need_vexC4 = (W == 3); // I will add more cases cases later... 
+        // ============
 
         uint8_t eff_typle = (broatcast && typle != TUPLE_T1) ? TUPLE_T1 : typle;
 
@@ -2544,9 +2578,6 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                 if(sae){fprintf(stderr, "AmmAsm:%d: SAE is only valid for register-to-register form\n", node->line); exit(1);}
                 if(evex_z) {fprintf(stderr, "AmmAsm:%d: Can't use zero mask for '%s' instruction\n", node->line, cmd); exit(1);}
 
-                opcode = !strncmp(cmd, "vmovdq", 6) ? opcode+16 : 
-                         !strncmp(cmd, "vmov", 4)   ? opcode+1  :
-                          opcode;
                     *s = encode_avx512_reg_reg_rm( machine_code, opcode, find_xmm_index(b->reg), 0, mem,evex_map, 
                         node->ins.operands[1].imm_sz == 16 ? EVEX_XMM :
                         node->ins.operands[1].imm_sz == 32 ? EVEX_YMM :
@@ -2555,6 +2586,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                         evex_pp, W, evex_aaa, evex_z, eff_typle, broatcast);
                     *pc += *s;
             }
+
 
         }
 
@@ -2578,7 +2610,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                     mem,
                     a->type == O_XMM ? VEX_XMM : 
                     a->type == O_YMM ? VEX_YMM : 0,
-                    vex_pp, vex_map);
+                    vex_pp, vex_map, W, need_vexC4);
                 *pc += *s;
             }
         }
@@ -2703,16 +2735,43 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                 if(sae){fprintf(stderr, "AmmAsm:%d: SAE is only valid for register-to-register form\n", node->line); exit(1);}
                 if(evex_z) {fprintf(stderr, "AmmAsm:%d: Can't use zero mask for '%s' instruction\n", node->line, cmd); exit(1);}
 
-                opcode = !strncmp(cmd, "vmovdq", 6) ? opcode+16 : 
+                // i hate this f opcode maps, there is noting I can do :(
+                opcode = !strcmp (cmd, "vmovq")     ? opcode+16 :
+                         !strcmp (cmd, "vmovd")     ? opcode+16 :
+                         !strncmp(cmd, "vmovdq", 6) ? opcode+16 : 
                          !strncmp(cmd, "vmov", 4)   ? opcode+1  :
                           opcode;
                 *s = encode_avx512_reg_reg_rm( machine_code, opcode, find_xmm_index(b->reg), 0, mem,evex_map, 
                         node->ins.operands[1].imm_sz == 16 ? EVEX_XMM :
                         node->ins.operands[1].imm_sz == 32 ? EVEX_YMM :
-                        a->type == O_XMM ? EVEX_XMM : 
-                        a->type == O_YMM ? EVEX_YMM : EVEX_ZMM,
+                        b->type == O_XMM ? EVEX_XMM : 
+                        b->type == O_YMM ? EVEX_YMM : EVEX_ZMM,
                         evex_pp, W, evex_aaa, evex_z, eff_typle, broatcast);
                     *pc += *s;
+            }
+
+            // VMOVQ / VMOVD only
+            else if(form & FORM_RR && (
+                    (a->type == O_REG64 && b->type == O_XMM) ||
+                    (a->type == O_REG32 && b->type == O_XMM) ||
+                    (a->type == O_XMM   && b->type == O_REG64)||
+                    (a->type == O_XMM   && b->type == O_REG32)) && c->type == O_NONE){
+                if(!avx512vl_defined) {fprintf(stderr, "AmmAsm:%d: Warn: program uses AVX-512_vl, but current CPU does't support it(might give #UD)\n", node->line);}
+                node->ins.pc = *pc;
+
+                uint8_t dest = a->type == O_REG64 ? find_reg64_index(a->reg) :
+                              a->type == O_REG32 ? find_reg32_index(a->reg) :
+                              find_xmm_index(a->reg);
+                uint8_t src = b->type == O_REG64 ? find_reg64_index(b->reg) :
+                              b->type == O_REG32 ? find_reg32_index(b->reg) :
+                              find_xmm_index(b->reg);
+                if(a->type != O_XMM) opcode += 16;
+
+                *s = encode_vmovq_vmovd_xmm_reg(machine_code, opcode, 
+                    a->type == O_XMM ? dest : src, 
+                    a->type == O_XMM ? src : dest,
+                    W);
+                *pc += *s;
             }
             
         }
@@ -2730,7 +2789,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                     find_xmm_index(c->reg),
                     a->type == O_XMM ? VEX_XMM : 
                     a->type == O_YMM ? VEX_YMM : 0,
-                    vex_pp, vex_map);
+                    vex_pp, vex_map, W, need_vexC4);
                 *pc += *s;
             }
 
@@ -2748,7 +2807,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                     a->type == O_YMM && b->type == O_XMM ? VEX_YMM :
                     b->type == O_XMM ? VEX_XMM : 
                     b->type == O_YMM ? VEX_YMM : 0,
-                    vex_pp, vex_map);
+                    vex_pp, vex_map, W, need_vexC4);
                 *pc += *s;
             }
 
@@ -2758,7 +2817,6 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                                        (a->type == O_YMM && b->type == O_MEM && c->type == O_NONE))){
                 node->ins.pc = *pc;
                 AddrExpr *mem = &b->addr; 
-                if((mem->base >> 4) & 1 || (mem->index >> 4) & 1) {fprintf(stderr, "AmmAsm:%d: Can't encode AVX1/2 with APX registers yet\n", node->line); goto error; }
                 *s = encode_avx_reg_reg_mem(machine_code, opcode, 
                     find_xmm_index(a->reg), 
                     0,
@@ -2767,7 +2825,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                     node->ins.operands[1].imm_sz == 32 ? VEX_YMM :
                     a->type == O_XMM ? VEX_XMM : 
                     a->type == O_YMM ? VEX_YMM : 0,
-                    vex_pp, vex_map);
+                    vex_pp, vex_map, W, need_vexC4);
                 *pc += *s;
             }
             
@@ -2776,11 +2834,13 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                                          (a->type == O_MEM && b->type == O_YMM && c->type == O_NONE))){
                                        
                 node->ins.pc = *pc;
-                AddrExpr *mem = &a->addr; 
-                if((mem->base >> 4) & 1 || (mem->index >> 4) & 1) {fprintf(stderr, "AmmAsm:%d: Can't encode AVX1/2 with APX registers yet\n", node->line); goto error; }
-                opcode = !strncmp(cmd, "vmovdq", 6) ? opcode+16 : 
+                AddrExpr *mem = &a->addr;
+                // i hate this f opcode maps, there is noting I can do :(
+                opcode = !strcmp (cmd, "vmovq")     ? opcode+16 :
+                         !strcmp (cmd, "vmovd")     ? opcode+16 :
+                         !strncmp(cmd, "vmovdq", 6) ? opcode+16 : 
                          !strncmp(cmd, "vmov", 4)   ? opcode+1  :
-                         opcode;
+                          opcode;
 
                 *s = encode_avx_reg_reg_mem(machine_code, opcode, 
                     find_xmm_index(b->reg), 
@@ -2790,7 +2850,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                     node->ins.operands[1].imm_sz == 32 ? VEX_YMM :
                     b->type == O_XMM ? VEX_XMM : 
                     b->type == O_YMM ? VEX_YMM : 0,
-                    vex_pp, vex_map);
+                    vex_pp, vex_map, W, need_vexC4);
                 *pc += *s;
             }
 
@@ -2800,7 +2860,6 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                                        
                 node->ins.pc = *pc;
                 AddrExpr *mem = &c->addr; 
-                if((mem->base >> 4) & 1 || (mem->index >> 4) & 1) {fprintf(stderr, "AmmAsm:%d: Can't encode AVX1/2 with APX registers yet\n", node->line); goto error; }
                 *s = encode_avx_reg_reg_mem(machine_code,opcode, 
                     find_xmm_index(a->reg), 
                     find_xmm_index(b->reg),
@@ -2809,7 +2868,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                     node->ins.operands[1].imm_sz == 32 ? VEX_YMM :
                     b->type == O_XMM ? VEX_XMM : 
                     b->type == O_YMM ? VEX_YMM : 0,
-                    vex_pp, vex_map);
+                    vex_pp, vex_map, W, need_vexC4);
                 *pc += *s;
             }
 
@@ -2819,14 +2878,13 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
 
                 node->ins.pc = *pc;
                 AddrExpr *mem = &a->addr; 
-                if((mem->base >> 4) & 1 || (mem->index >> 4) & 1) {fprintf(stderr, "AmmAsm:%d: Can't encode AVX1/2 with APX registers yet\n", node->line); goto error; }
                 *s = encode_avx_reg_reg_mem(machine_code, opcode, 
                     find_xmm_index(b->reg), 
                     0, 
                     mem,
                     b->type == O_XMM ? VEX_XMM : 
                     b->type == O_YMM ? VEX_YMM : 0,
-                    vex_pp, vex_map);
+                    vex_pp, vex_map, W, need_vexC4);
                 machine_code[(*s)++] = (uint8_t)c->imm;
                 *pc += *s;
             }
@@ -2841,9 +2899,34 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                     find_xmm_index(b->reg),
                     b->type == O_XMM ? VEX_XMM : 
                     b->type == O_YMM ? VEX_YMM : 0,
-                    vex_pp, vex_map);
+                    vex_pp, vex_map, W, need_vexC4);
                 *pc += *s;
                 machine_code[(*s)++] = (uint8_t)c->imm;
+            }
+
+            // VMOVQ / VMOVD only
+            else if(form & FORM_RR && (
+                    (a->type == O_REG64 && b->type == O_XMM) ||
+                    (a->type == O_REG32 && b->type == O_XMM) ||
+                    (a->type == O_XMM   && b->type == O_REG64)||
+                    (a->type == O_XMM   && b->type == O_REG32))){
+
+                uint8_t dest = a->type == O_REG64 ? find_reg64_index(a->reg) :
+                              a->type == O_REG32 ? find_reg32_index(a->reg) :
+                              find_xmm_index(a->reg);
+                uint8_t src = b->type == O_REG64 ? find_reg64_index(b->reg) :
+                              b->type == O_REG32 ? find_reg32_index(b->reg) :
+                              find_xmm_index(b->reg);
+                if(a->type != O_XMM) opcode += 16;
+
+                node->ins.pc = *pc;
+                *s = encode_avx_reg_reg_reg(machine_code, opcode, 
+                    a->type == O_XMM ? dest : src,
+                    0, 
+                    a->type == O_XMM ? src : dest,
+                    EVEX_XMM,
+                    vex_pp, vex_map, W, need_vexC4);
+                *pc += *s;
             }
 
         }

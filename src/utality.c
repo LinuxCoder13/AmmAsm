@@ -503,14 +503,19 @@ uint8_t inst_uses_zmm(uint8_t* a, uint8_t* b, uint8_t* c){
     return 0;
 }
 
+uint8_t reg_in_mem_bigger_than_15(int rab, int rai, int rbb, int rbi, int rcb, int rib){
+    if(rab >= 16 || rai >= 16 || rbb >= 16 || rbi >= 16 || rcb >= 16 || rib >= 16) return 1;
+    return 0;
+}
+
 uint8_t vector_reg_bigger_than_15(int a, int b, int c){
     if(a >= 16 || b >= 16 || c >= 16) return 1;
     return 0;
 }
 
 // intel pack you
-uint8_t is_avx512(uint8_t uses_zmm, uint8_t has_b, uint8_t has_maskreg, uint8_t b_t_16, uint8_t uses_zword, uint8_t sae){
-    if(uses_zmm || has_b || has_maskreg || b_t_16 || uses_zword == 64 || sae) return 1;
+uint8_t is_avx512(uint8_t uses_zmm, uint8_t has_b, uint8_t has_maskreg, uint8_t b_t_16, uint8_t uses_zword, uint8_t sae, uint8_t reg_in_mem){
+    if(uses_zmm || has_b || has_maskreg || b_t_16 || uses_zword == 64 || sae || reg_in_mem) return 1;
     return 0;
 }
 

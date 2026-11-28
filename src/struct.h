@@ -40,8 +40,8 @@ typedef struct {
     uint8_t z_reg;    // AVX-512 {z}
     uint8_t brotcast; // AVX-512 {b}
     uint8_t sae;      // AVX-512 {sae}
-    uint8_t nf;       // APX_NDD {nf}
-    uint8_t zu;       // APX_NDD {zu}
+    uint8_t nf;       // APX {nf}
+    uint8_t zu;       // APX {zu}
     uint8_t dfv;      // APX {dfv=of,sf,zf,cf}
 
     union {
@@ -120,6 +120,7 @@ typedef struct VEX{
     uint8_t is_2byte;
     uint8_t dest, src1, src2;
     uint8_t r, x, b;
+    uint8_t w;
     uint8_t mmmmm;
     uint8_t L;
     uint8_t PP;
