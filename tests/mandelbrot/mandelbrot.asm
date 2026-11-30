@@ -15,9 +15,11 @@ section .data
 section .bss
 
     ; 4 double = 1 YMM
+    align 32, 0x00
     cr          resq 4
     ci          resq 4
     mag         resq 4
+    align 8, 0x00
 
     iter0       resq 1
     iter1       resq 1
@@ -69,8 +71,8 @@ _start:
     movsd [b=ci, d=16], xmm9
     movsd [b=ci, d=24], xmm9
 
-    vmovupd ymm0, [b=cr]
-    vmovupd ymm1, [b=ci]
+    vmovapd ymm0, [b=cr]
+    vmovapd ymm1, [b=ci]
 
     ; z0 = 0 + 0i 
     vxorpd ymm2, ymm2, ymm2
@@ -94,7 +96,7 @@ _start:
     vmulpd ymm5, ymm3, ymm3
     vaddpd ymm6, ymm4, ymm5
 
-    vmovupd [b=mag], ymm6
+    vmovapd [b=mag], ymm6
 
     ; --- Точка 0 ---
     mov rax, [b=iter0]

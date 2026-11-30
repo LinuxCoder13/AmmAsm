@@ -130,6 +130,9 @@ int GenObjElfFile(FILE *fl, const char *src_filename) {
             if ((ast[i].type == AST_BSS_RES)) {
                 bss_size += ast[i].bss_res.res;
             }
+            else if (ast[i].type == AST_ALIGN){
+                bss_size += emit_bss_align(ast[i], &bss_size);
+            }
         }
     }
  

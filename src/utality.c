@@ -356,6 +356,17 @@ int reg_index(Operand *op)
     return 0;
 }
 
+int is_reg(Operand *op){
+    return op->type == O_ZMM   ? 1 :
+           op->type == O_YMM   ? 1 :
+           op->type == O_XMM   ? 1 :
+           op->type == O_REG64 ? 1 :
+           op->type == O_REG32 ? 1 :
+           op->type == O_REG16 ? 1 :
+           op->type == O_REG8  ? 1 :
+        0;
+}
+
 int operand_bits(Operand *op)
 {
     switch (op->type) {

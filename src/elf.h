@@ -6,6 +6,7 @@
 #include "parse.h"
 #include "linker.h"
 #include "utality.h"
+#include "instruction_parse.h"
 #include "instructions.h"
 #include <string.h>
 #include <stdlib.h>

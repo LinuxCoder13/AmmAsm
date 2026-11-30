@@ -22,7 +22,7 @@ AmmAsm is a handwritten x86-64 assembler designed for simplicity and clarity, ed
 
 ## What's New in v3.0.x
 
-1) Added new instructions: `push2`, `pop2`, `push2p`, `pop2p`, `jmpabs`, `endbr64`, `CCMPcc`(set), `CTESTcc`(set), `CFCMOVcc`(set), `vpunpcklqdq`, `addsd`, `movsd`, `ucomisd`, `vmovdqu32`, `vmovdqu64`, `vcvtss2sd`, `vcvtsd2ss`, `pushp`, `popp`, `vmovq`, `vmovd`
+1) Added new instructions: `push2`, `pop2`, `push2p`, `pop2p`, `jmpabs`, `endbr64`, `CCMPcc`(set), `CTESTcc`(set), `CFCMOVcc`(set), `vpunpcklqdq`, `addsd`, `movsd`, `ucomisd`, `vmovdqu32`, `vmovdqu64`, `vcvtss2sd`, `vcvtsd2ss`, `pushp`, `popp`, `vmovq`, `vmovd`, `vmovddup`, `vmovdqa32`, `vmovdqa64`, `vmovdqu16`, `vmovdqu8`, `vmovhlps`, `vmovhpd`, `vmovhps`, `vmovlhps`, `vmovlpd`, `vmovlps`, `vmovmskpd`, `vmovmskps`, `vmovntdq`, `vmovntdqa`, `vmovntpd`, `vmovntps`, `vmovsd`, `vmovshdup`, `vmovsldup`, `vmovss`, `vmovw`, `vzeroupper`
 
 2) Added Advanced APX support
 
@@ -30,7 +30,7 @@ AmmAsm is a handwritten x86-64 assembler designed for simplicity and clarity, ed
 
 4) Added PE32+ output (experimental)
 
-5) Added Benchmakrs - AmmAsm vs Nasm
+5) Added Benchmarks - AmmAsm vs Nasm
 
 6) Added Segment registers for `[mem]`
 
@@ -85,7 +85,7 @@ _start:
     ; 512-bit vector add with masking {k1}, zeroing {z}, SIB-addressing, 
     ; and embedded 1-to-16 DWORD broadcast {b} enabled!
     vaddps zmm20{k1}{z}, zmm10, [b=rbp, i=rcx, s=1, d=64]{b}
-    vcvtneps2bf16 xmm15, yword [b=rax, i=rcx]{b}
+    vcvtneps2bf16 xmm15, dword [b=rax, i=rcx]{b}
     vcvtneps2bf16 xmm15, yword [b=rax, i=rcx] ; useing short form via VEX
 ```
 

@@ -49,6 +49,7 @@ extern int reg_index(Operand *op);
 extern int operand_bits(Operand *op);
 extern uint8_t is_apx_flag(Token a, Token b, Token c, Token d, Token e);
 extern uint8_t reg_in_mem_bigger_than_15(int rab, int rai, int rbb, int rbi, int rcb, int rib);
+extern int is_reg(Operand *op);
 
 #ifndef find_ins_idx
 #define find_ins_idx(cmd, table_size, table) ({        \

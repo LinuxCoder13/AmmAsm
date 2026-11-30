@@ -1423,7 +1423,7 @@ uint8_t encode_xmm_or_r64__xmm_or_r64(uint8_t* mash_code, uint8_t dest, uint8_t 
     return pos;
 }
 
-uint8_t encode_vmovq_vmovd_xmm_reg(uint8_t* mash_code, uint8_t opcode, uint8_t dest, uint8_t src, uint8_t W){
+uint8_t encode_vmovq_vmovd_vmovw_xmm_reg(uint8_t* mash_code, uint8_t opcode, uint8_t dest, uint8_t src, uint8_t W, uint8_t mmm){
     uint8_t prefix = 0x62; // AmmAsm is imortal
     uint8_t P0 = 0;
     uint8_t P1 = 0;
@@ -1436,7 +1436,7 @@ uint8_t encode_vmovq_vmovd_xmm_reg(uint8_t* mash_code, uint8_t opcode, uint8_t d
     P0 |= EVEX_X((src >> 4) & 1);
     P0 |= EVEX_ER((dest >> 4) & 1);
     P0 |= ((src >> 4) & 1) ? EVEX_B4(1) : 0; // for R16 - R31
-    P0 |= EVEX_MMM(EVEX_MAP_0F);
+    P0 |= EVEX_MMM(mmm);
     
     P1 |= EVEX_W(W);
     P1 |= EVEX_VVVV(0);

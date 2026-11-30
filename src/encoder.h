@@ -198,7 +198,7 @@ extern uint8_t encode_group14_xmm_imm(uint8_t* mash_code, uint8_t dest, uint8_t 
 extern uint8_t encode_two_byte_opcode_reg(uint8_t *mash_code, uint8_t opcode, uint8_t dest, uint8_t src, uint8_t destsz, uint8_t prefix);
 extern uint8_t encode_inst_reg_rm2(uint8_t *machine_code, uint8_t opcode2, uint8_t reg, AddrExpr *expr, uint8_t dst_sz, uint8_t prefix);
 extern uint8_t encode_xmm_or_r64__xmm_or_r64(uint8_t* mash_code, uint8_t dest, uint8_t src, uint8_t is_dest_isGPR);
-extern uint8_t encode_vmovq_vmovd_xmm_reg(uint8_t* mash_code, uint8_t opcode, uint8_t dest, uint8_t src, uint8_t W);
+extern uint8_t encode_vmovq_vmovd_vmovw_xmm_reg(uint8_t* mash_code, uint8_t opcode, uint8_t dest, uint8_t src, uint8_t W, uint8_t mmm);
 extern uint8_t encode_avx_reg_reg_reg(uint8_t* mash_code, uint8_t opcode, uint8_t dest, uint8_t src1, uint8_t src2, uint8_t L, uint8_t pp, uint8_t mmmmm, uint8_t W, uint8_t need_C4);
 extern uint8_t encode_avx_reg_reg_mem(uint8_t* mash_code, uint8_t opcode, uint8_t dest, uint8_t src1, AddrExpr *expr, uint8_t L, uint8_t pp, uint8_t mmmmm, uint8_t W, uint8_t need_C4);
 extern uint8_t encode_avx512_reg_reg_reg(uint8_t* mash_code, uint8_t opcode, uint8_t dest, uint8_t src1, uint8_t src2, uint8_t mmm, uint8_t LL, uint8_t PP, uint8_t W, uint8_t aaa, uint8_t z, uint8_t b);

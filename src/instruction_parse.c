@@ -1989,6 +1989,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
         else if (strcmp(cmd, "sti") == 0) {machine_code[0] = 0xFB;*s = 1;}
         else if (strcmp(cmd, "lahf") == 0) {machine_code[0] = 0x9F;*s = 1;}
         else if (strcmp(cmd, "sahf") == 0) {machine_code[0] = 0x9E;*s = 1;}
+        else if (strcmp(cmd, "vzeroupper") == 0 ){machine_code[0] = 0xC5; machine_code[1] = 0xF8; machine_code[2] = 0x77; *s = 3;}
         else if (strcmp(cmd, "pushf") == 0 || strcmp(cmd, "pushfq") == 0) {machine_code[0] = 0x9C;*s = 1;}
         else if (strcmp(cmd, "popf") == 0 || strcmp(cmd, "popfq") == 0) {machine_code[0] = 0x9D;*s = 1;}
         else if (strcmp(cmd, "leave") == 0) {machine_code[0] = 0xC9;*s = 1;}
@@ -2354,7 +2355,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
             {"vcvtneeph2ps", 0xB0, VEX_PP_66, VEX_MAP_0F38,   0, 0, 2, 0, 0, 0, 1, FORM_RM, .sae = NO_DECORATOR},
             {"vcvtneobf162ps", 0xB0, VEX_PP_F2, VEX_MAP_0F38, 0, 0, 2, 0, 0, 0, 1, FORM_RM, .sae = NO_DECORATOR},
             {"vcvtneoph2ps", 0xB0, VEX_PP_NONE, VEX_MAP_0F38, 0, 0, 2, 0, 0, 0, 1, FORM_RM, .sae = NO_DECORATOR},
-            {"vcvtneps2bf16", 0x72, VEX_PP_F3, VEX_MAP_0F38, EVEX_PP_F3, EVEX_MAP_0F38, 2, 0, TUPLE_T1, 0, 0, FORM_RM | FORM_RR, .sae = NO_DECORATOR},
+            {"vcvtneps2bf16", 0x72, VEX_PP_F3, VEX_MAP_0F38, EVEX_PP_F3, EVEX_MAP_0F38, 2, 0, TUPLE_FULL, 0, 0, FORM_RM | FORM_RR, .sae = NO_DECORATOR},
             {"vcvtpd2ps",  0x5A, VEX_PP_66,  VEX_MAP_0F, VEX_PP_66,  VEX_MAP_0F, 2, 1, TUPLE_HALF, 0, 0,FORM_RR | FORM_RM, .sae = ER},
             {"vcvtps2dq",  0x5B, VEX_PP_66,  VEX_MAP_0F, VEX_PP_66,  VEX_MAP_0F, 2, 0, TUPLE_HALF, 0, 0,FORM_RR | FORM_RM, .sae = ER},
             {"vcvtps2pd",  0x5A, VEX_PP_NONE,VEX_MAP_0F, VEX_PP_NONE,VEX_MAP_0F, 2, 0, TUPLE_HALF, 0, 0,FORM_RR | FORM_RM, .sae = SAE},
@@ -2373,14 +2374,36 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
             {"vminsh",  0x5D, 0, 0, EVEX_PP_F3, EVEX_MAP_UNNAMED5, 3, 0, TUPLE_T1,              1,  0, FORM_RRR | FORM_RRM16 | FORM_RRM, FORM_SCALAR, SAE},
             {"vmovapd", 0x28, VEX_PP_66,  VEX_MAP_0F, VEX_PP_66,  VEX_MAP_0F, 2, 1, TUPLE_FULL, 0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
             {"vmovaps", 0x28, VEX_PP_NONE,VEX_MAP_0F, VEX_PP_NONE,VEX_MAP_0F, 2, 0, TUPLE_FULL, 0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
-            {"vmovd", 0x6E, VEX_PP_66, VEX_MAP_0F,   EVEX_PP_66, EVEX_MAP_0F, 2, 0, TUPLE_T1,   0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
+            {"vmovd", 0x6E, VEX_PP_66, VEX_MAP_0F, EVEX_PP_66, EVEX_MAP_0F,   2, 0, TUPLE_T1,   0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
+            {"vmovddup",0x12, VEX_PP_F2, VEX_MAP_0F, EVEX_PP_F2, EVEX_MAP_0F, 2, 1, TUPLE_FULL, 0,  0, FORM_RR | FORM_RM, .sae = NO_DECORATOR},
             {"vmovdqa", 0x6F, VEX_PP_66,  VEX_MAP_0F, VEX_PP_66,  VEX_MAP_0F, 2, 1, TUPLE_FULL, 0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
+            {"vmovdqa32", 0x6F,       0 ,         0, EVEX_PP_66, EVEX_MAP_0F, 2, 0, TUPLE_FULL, 1,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
+            {"vmovdqa64", 0x6F,       0,          0, EVEX_PP_66, EVEX_MAP_0F, 2, 1, TUPLE_FULL, 1, 0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
             {"vmovdqu", 0x6F, VEX_PP_F3,  VEX_MAP_0F, VEX_PP_F3,  VEX_MAP_0F, 2, 0, TUPLE_FULL, 0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
+            {"vmovdqu16", 0x6F, 0, 0, EVEX_PP_F2, EVEX_MAP_0F, 2, 1, TUPLE_FULL,                1,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
             {"vmovdqu32", 0x6F, 0, 0, EVEX_PP_F3, EVEX_MAP_0F, 2, 0, TUPLE_FULL,                1,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
             {"vmovdqu64", 0x6F, 0, 0, EVEX_PP_F3, EVEX_MAP_0F, 2, 1, TUPLE_FULL,                1,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
-            {"vmovq", 0x6E, VEX_PP_66, VEX_MAP_0F,   EVEX_PP_66, EVEX_MAP_0F, 2, 3, TUPLE_T1,   0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
+            {"vmovdqu8",  0x6F, 0, 0, EVEX_PP_F2, EVEX_MAP_0F, 2, 0, TUPLE_FULL,                1,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
+            {"vmovhlps", 0x12,VEX_PP_NONE,VEX_MAP_0F,EVEX_PP_NONE,EVEX_MAP_0F,3, 0, TUPLE_FULL, 0,  0, FORM_RRR, FORM_SCALAR, NO_DECORATOR},
+            {"vmovhpd", 0x16,VEX_PP_66,VEX_MAP_0F,EVEX_PP_66,EVEX_MAP_0F,     3, 1, TUPLE_HALF, 0,  0, FORM_MR | FORM_RRM, FORM_SCALAR, NO_DECORATOR},
+            {"vmovhps", 0x16,VEX_PP_NONE,VEX_MAP_0F,EVEX_PP_NONE,EVEX_MAP_0F, 3, 0, TUPLE_HALF, 0,  0, FORM_MR | FORM_RRM, FORM_SCALAR,NO_DECORATOR},
+            {"vmovlhps", 0x16,VEX_PP_NONE,VEX_MAP_0F,EVEX_PP_NONE,EVEX_MAP_0F,3, 0, TUPLE_FULL, 0,  0, FORM_RRR, FORM_SCALAR, NO_DECORATOR},
+            {"vmovlpd", 0x12, VEX_PP_66, VEX_MAP_0F, EVEX_PP_66, EVEX_MAP_0F, 3, 1, TUPLE_HALF, 0,  0, FORM_MR | FORM_RRM, FORM_SCALAR, NO_DECORATOR},
+            {"vmovlps", 0x12,VEX_PP_NONE,VEX_MAP_0F,EVEX_PP_NONE,EVEX_MAP_0F, 3, 0, TUPLE_HALF, 0,  0, FORM_MR | FORM_RRM, FORM_SCALAR, NO_DECORATOR},
+            {"vmovmskpd", 0x50, VEX_PP_66, VEX_MAP_0F,    0,    0,            2, 0, TUPLE_FULL, 0,  1, FORM_RR, .sae = NO_DECORATOR},
+            {"vmovmskps", 0x50, VEX_PP_NONE, VEX_MAP_0F,  0,    0,            2, 0, TUPLE_FULL, 0,  1, FORM_RR, .sae = NO_DECORATOR},
+            {"vmovntdq", 0xE7-1,VEX_PP_66,VEX_MAP_0F,EVEX_PP_66, EVEX_MAP_0F, 2, 0, TUPLE_FULL, 0,  0, FORM_MR, .sae = NO_DECORATOR}, // -1 because AmmAsm increments opcode for vmov for FORM_MR
+            {"vmovntdqa",0x2A,VEX_PP_66,VEX_MAP_0F38,EVEX_PP_66,EVEX_MAP_0F38,2, 0, TUPLE_FULL, 0,  0, FORM_RM, .sae = NO_DECORATOR},
+            {"vmovntpd", 0x2B-1, VEX_PP_66,VEX_MAP_0F,EVEX_PP_66,EVEX_MAP_0F, 2, 1, TUPLE_FULL, 0,  0, FORM_MR, .sae = NO_DECORATOR},
+            {"vmovntps",0x2B-1,VEX_PP_NONE,VEX_MAP_0F,EVEX_PP_NONE,EVEX_MAP_0F,2, 0,TUPLE_FULL, 0,  0, FORM_MR, .sae = NO_DECORATOR},
+            {"vmovq", 0x6E, VEX_PP_66, VEX_MAP_0F,   EVEX_PP_66, EVEX_MAP_0F, 2, 3, TUPLE_HALF, 0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
+            {"vmovsd", 0x10, VEX_PP_F2, VEX_MAP_0F, EVEX_PP_F2, EVEX_MAP_0F,  3, 1,  TUPLE_T1,  0,  0, FORM_RM | FORM_MR | FORM_RRR, FORM_SCALAR, NO_DECORATOR},
+            {"vmovshdup",0x16, VEX_PP_F3, VEX_MAP_0F, EVEX_PP_F3, EVEX_MAP_0F,2, 0, TUPLE_FULL, 0,  0, FORM_RR | FORM_RM, .sae = NO_DECORATOR},
+            {"vmovsldup",0x12, VEX_PP_F3, VEX_MAP_0F, EVEX_PP_F3, EVEX_MAP_0F,2, 0, TUPLE_FULL, 0,  0, FORM_RR | FORM_RM, .sae = NO_DECORATOR},
+            {"vmovss", 0x10, VEX_PP_F3, VEX_MAP_0F, EVEX_PP_F3, EVEX_MAP_0F,  3, 0,  TUPLE_T1,  0,  0, FORM_RM | FORM_MR | FORM_RRR, FORM_SCALAR, NO_DECORATOR},
             {"vmovupd", 0x10, VEX_PP_66,  VEX_MAP_0F, VEX_PP_66,  VEX_MAP_0F, 2, 1, TUPLE_FULL, 0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
             {"vmovups", 0x10, VEX_PP_NONE,VEX_MAP_0F, VEX_PP_NONE,VEX_MAP_0F, 2, 0, TUPLE_FULL, 0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
+            {"vmovw",  0x6E,0,0,EVEX_PP_66,EVEX_MAP_UNNAMED5, 2, 0, TUPLE_T1, 1, 0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
             {"vmulpd",  0x59, VEX_PP_66,  VEX_MAP_0F, VEX_PP_66,  VEX_MAP_0F, 3, 1, TUPLE_FULL, 0,  0, FORM_RRR | FORM_RRM, .sae = ER},
             {"vmulps",  0x59, VEX_PP_NONE,VEX_MAP_0F, VEX_PP_NONE,VEX_MAP_0F, 3, 0, TUPLE_FULL, 0,  0, FORM_RRR | FORM_RRM, .sae = ER},
             {"vmulsd",  0x59, VEX_PP_F2,  VEX_MAP_0F, VEX_PP_F2,  VEX_MAP_0F, 3, 1, TUPLE_T1,   0,  0, FORM_RRR | FORM_RRM, FORM_SCALAR, ER},
@@ -2449,7 +2472,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
 
         uint8_t operands = insn->operands;
 
-        // W0 - 0 or ingnored
+        // W0 - 0 or ignored
         // W1 - 1
         // W3 - require to encode with C4 to access W field
         // why 3? because 3 in binary is 0b11 and encoder takes firts bit to encode w field
@@ -2466,11 +2489,19 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
 
         uint8_t special_format = broatcast | sae;
 
-        // ============
-        uint8_t ra = (a->type == O_XMM || a->type == O_YMM || a->type == O_ZMM) ? find_xmm_index(a->reg) : a->type == O_REG64 ? find_reg64_index(a->reg) : a->type == O_REG32 ? find_reg32_index(a->reg) : 0;
-        uint8_t rb = (b->type == O_XMM || b->type == O_YMM || b->type == O_ZMM) ? find_xmm_index(b->reg) : b->type == O_REG64 ? find_reg64_index(b->reg) : b->type == O_REG32 ? find_reg32_index(b->reg) : 0;
-        uint8_t rc = (c->type == O_XMM || c->type == O_YMM || c->type == O_ZMM) ? find_xmm_index(c->reg) : c->type == O_REG64 ? find_reg64_index(c->reg) : c->type == O_REG32 ? find_reg32_index(c->reg) : 0;
+        uint8_t vector_form = insn->vector_form;
 
+        // ============
+        
+        uint8_t ra = (a->type == O_XMM || a->type == O_YMM || a->type == O_ZMM) ? find_xmm_index(a->reg) : a->type == O_REG64 ? find_reg64_index(a->reg) : a->type == O_REG32 ? find_reg32_index(a->reg) : a->type == O_REG16 ? find_reg16_index(a->reg) : 0;
+        uint8_t rb = (b->type == O_XMM || b->type == O_YMM || b->type == O_ZMM) ? find_xmm_index(b->reg) : b->type == O_REG64 ? find_reg64_index(b->reg) : b->type == O_REG32 ? find_reg32_index(b->reg) : b->type == O_REG16 ? find_reg16_index(b->reg) : 0;
+        uint8_t rc = (c->type == O_XMM || c->type == O_YMM || c->type == O_ZMM) ? find_xmm_index(c->reg) : c->type == O_REG64 ? find_reg64_index(c->reg) : c->type == O_REG32 ? find_reg32_index(c->reg) : c->type == O_REG16 ? find_reg16_index(c->reg) : 0;
+
+        if(is_reg(a) && vector_form == FORM_SCALAR && a->type != O_XMM) goto error;
+        if(is_reg(b) && vector_form == FORM_SCALAR && b->type != O_XMM) goto error;
+        if(is_reg(c) && vector_form == FORM_SCALAR && c->type != O_XMM) goto error;
+
+        // ============
         uint8_t rabase =0;
         uint8_t raindex=0;
         uint8_t rbbase =0;
@@ -2490,8 +2521,8 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
             if(c->addr.have_base) rcbase  = c->addr.base;
             if(c->addr.have_index) rcbase = c->addr.index;
         }
+        // ==========
 
-        // @todo: Add APX support for EVEX-AVX*
         need_evex = need_evex ? need_evex : is_avx512( inst_uses_zmm(a->reg, b->reg, c->reg), 
                                                        broatcast, a->mask_reg, 
                                                        vector_reg_bigger_than_15(ra, rb, operands == 2 ? 0 : rc), 
@@ -2510,7 +2541,6 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
 
         // Fuck you intel...
         if(only_can_be_evex){
-            if((insn->vector_form & FORM_SCALAR) && (a->type != O_XMM || b->type != O_XMM  || (c->type != O_XMM && c->type != O_MEM))) goto error;
             if(insn->tuple == TUPLE_T1 && broatcast) goto error;
             if(insn->sae == SAE && (sae & 0b00011110)) goto error; /* Look src/encoder.c line 1145*/
             if(insn->sae == ER && (sae & 0b00000001)) goto error;
@@ -2557,7 +2587,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                     AddrExpr *mem = &b->addr;
                     switch(node->ins.operands[1].imm_sz){
                         case 0: fprintf(stderr, "AmmAsm:%d: '%s' requires addres size such as `xword', `yword', or `zword'\n", node->line, cmd); exit(1); break; // safe code
-                        case 1: case 2: case 4: case 8: fprintf(stderr, "AmmAsm:%d: impossible combination of address sizes\n", node->line); exit(1); break;
+                        case 1: case 4: case 8: fprintf(stderr, "AmmAsm:%d: impossible combination of address sizes\n", node->line); exit(1); break;
                         case 16: case 32: if(a->type == O_ZMM){fprintf(stderr, "AmmAsm:%d: impossible combination of address sizes\n", node->line); exit(1);} break;
                         case 64: if(a->type == O_XMM){fprintf(stderr, "AmmAsm:%d: impossible combination of address sizes\n", node->line); exit(1);} break;
                         default: break;
@@ -2566,7 +2596,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                     *s = encode_avx512_reg_reg_rm( machine_code, opcode, find_xmm_index(a->reg), 0, mem,evex_map, 
                         node->ins.operands[1].imm_sz == 16 ? EVEX_XMM :
                         node->ins.operands[1].imm_sz == 32 ? EVEX_YMM :
-                        EVEX_ZMM,
+                        node->ins.operands[1].imm_sz == 64 ? EVEX_ZMM : EVEX_XMM,
                         evex_pp, W, evex_aaa, evex_z, eff_typle, broatcast);
                     *pc += *s;
             }
@@ -2578,15 +2608,37 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                 if(sae){fprintf(stderr, "AmmAsm:%d: SAE is only valid for register-to-register form\n", node->line); exit(1);}
                 if(evex_z) {fprintf(stderr, "AmmAsm:%d: Can't use zero mask for '%s' instruction\n", node->line, cmd); exit(1);}
 
+                // i hate this f opcode maps, there is noting I can do :(
+                opcode = !strcmp (cmd, "vmovw")     ? opcode+16 :
+                         !strncmp(cmd, "vmovdq", 6) ? opcode+16 : 0;
+                          opcode;
+
                     *s = encode_avx512_reg_reg_rm( machine_code, opcode, find_xmm_index(b->reg), 0, mem,evex_map, 
                         node->ins.operands[1].imm_sz == 16 ? EVEX_XMM :
                         node->ins.operands[1].imm_sz == 32 ? EVEX_YMM :
-                        a->type == O_XMM ? EVEX_XMM : 
-                        a->type == O_YMM ? EVEX_YMM : EVEX_ZMM,
+                        b->type == O_XMM ? EVEX_XMM : 
+                        b->type == O_YMM ? EVEX_YMM : EVEX_ZMM,
                         evex_pp, W, evex_aaa, evex_z, eff_typle, broatcast);
                     *pc += *s;
             }
 
+            // VMOVW only
+            else if(!strcmp(cmd, "vmovw") && form & FORM_RR && (
+                    (a->type == O_REG16  && b->type == O_XMM) ||
+                    (a->type == O_XMM   && b->type == O_REG16)) && c->type == O_NONE){
+                if(!avx512vl_defined) {fprintf(stderr, "AmmAsm:%d: Warn: program uses AVX-512_vl, but current CPU does't support it(might give #UD)\n", node->line);}
+                node->ins.pc = *pc;
+
+                uint8_t dest = a->type == O_REG16 ? find_reg16_index(a->reg) : find_xmm_index(a->reg);
+                uint8_t src =  b->type == O_REG16  ? find_reg16_index(b->reg) : find_xmm_index(b->reg);
+                if(a->type != O_XMM) opcode += 16;
+
+                *s = encode_vmovq_vmovd_vmovw_xmm_reg(machine_code, opcode, 
+                    a->type == O_XMM ? dest : src, 
+                    a->type == O_XMM ? src : dest,
+                    W, evex_map);
+                *pc += *s;
+            }
 
         }
 
@@ -2613,11 +2665,31 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                     vex_pp, vex_map, W, need_vexC4);
                 *pc += *s;
             }
+
+
+            // VMOVMSKPD / VMOVMSKPS for now only
+
+            else if((!strncmp(cmd, "vmovmskp", 8) && (cmd[8] == 'd' || cmd[8] == 's')) &&
+                    form & FORM_RR && (
+                        (a->type == O_REG32 && b->type == O_XMM) ||
+                        (a->type == O_REG32 && b->type == O_YMM))){
+
+                uint8_t dest = find_reg32_index(a->reg);          
+                uint8_t src = find_xmm_index(b->reg);
+
+                node->ins.pc = *pc;
+                *s = encode_avx_reg_reg_reg(machine_code, opcode, 
+                    dest,
+                    0, 
+                    src,
+                    b->type == O_XMM ? EVEX_XMM : EVEX_YMM,
+                    vex_pp, vex_map, W, need_vexC4);
+                *pc += *s;
+            }
         }
 
         else if(need_evex){
             if(!avx512f_defined) {fprintf(stderr, "AmmAsm:%d: Warn: program uses general AVX-512, but current CPU does't support it(might give #UD)\n", node->line);}
-            if((insn->vector_form & FORM_SCALAR) && (a->type != O_XMM || b->type != O_XMM  || (c->type != O_XMM && c->type != O_MEM))) goto error;
             if(insn->tuple == TUPLE_T1 && broatcast) goto error;
             if(insn->sae == SAE && (sae & 0b00011110)) goto error;
             if(insn->sae == ER && (sae & 1)) goto error;
@@ -2767,18 +2839,16 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                               find_xmm_index(b->reg);
                 if(a->type != O_XMM) opcode += 16;
 
-                *s = encode_vmovq_vmovd_xmm_reg(machine_code, opcode, 
+                *s = encode_vmovq_vmovd_vmovw_xmm_reg(machine_code, opcode, 
                     a->type == O_XMM ? dest : src, 
                     a->type == O_XMM ? src : dest,
-                    W);
+                    W, evex_map);
                 *pc += *s;
             }
             
         }
 
         else{ // AVX
-            if((insn->vector_form & FORM_SCALAR) && (a->type != O_XMM || b->type != O_XMM  || (c->type != O_XMM && c->type != O_MEM))) goto error;
-            if(sae)goto error;
             // reg, reg, reg
             if(form & FORM_RRR && (a->type == O_XMM && b->type == O_XMM &&  c->type == O_XMM) ||
                                   (a->type == O_YMM && b->type == O_YMM &&  c->type == O_YMM)){
@@ -2904,6 +2974,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                 machine_code[(*s)++] = (uint8_t)c->imm;
             }
 
+
             // VMOVQ / VMOVD only
             else if(form & FORM_RR && (
                     (a->type == O_REG64 && b->type == O_XMM) ||
@@ -2928,7 +2999,6 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                     vex_pp, vex_map, W, need_vexC4);
                 *pc += *s;
             }
-
         }
     }
 
@@ -2985,6 +3055,12 @@ void emit_align(AST *node, uint64_t *pc){
 
         old++;
     }
+}
+
+uint64_t emit_bss_align(AST node, uint64_t *bss_size){
+    uint64_t old = *bss_size;
+    return ((*bss_size + node.align.size - 1) & ~(node.align.size - 1)) - old;
+
 }
 
 void parse_size_directives(AST *node, uint64_t *pc){
