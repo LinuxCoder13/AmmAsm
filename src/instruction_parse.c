@@ -2403,7 +2403,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
             {"vmovss", 0x10, VEX_PP_F3, VEX_MAP_0F, EVEX_PP_F3, EVEX_MAP_0F,  3, 0,  TUPLE_T1,  0,  0, FORM_RM | FORM_MR | FORM_RRR, FORM_SCALAR, NO_DECORATOR},
             {"vmovupd", 0x10, VEX_PP_66,  VEX_MAP_0F, VEX_PP_66,  VEX_MAP_0F, 2, 1, TUPLE_FULL, 0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
             {"vmovups", 0x10, VEX_PP_NONE,VEX_MAP_0F, VEX_PP_NONE,VEX_MAP_0F, 2, 0, TUPLE_FULL, 0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
-            {"vmovw",  0x6E,0,0,EVEX_PP_66,EVEX_MAP_UNNAMED5, 2, 0, TUPLE_T1, 1, 0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
+            {"vmovw",  0x6E,0,0,EVEX_PP_66,EVEX_MAP_UNNAMED5, 2, 0, TUPLE_T1_16, 1, 0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
             {"vmulpd",  0x59, VEX_PP_66,  VEX_MAP_0F, VEX_PP_66,  VEX_MAP_0F, 3, 1, TUPLE_FULL, 0,  0, FORM_RRR | FORM_RRM, .sae = ER},
             {"vmulps",  0x59, VEX_PP_NONE,VEX_MAP_0F, VEX_PP_NONE,VEX_MAP_0F, 3, 0, TUPLE_FULL, 0,  0, FORM_RRR | FORM_RRM, .sae = ER},
             {"vmulsd",  0x59, VEX_PP_F2,  VEX_MAP_0F, VEX_PP_F2,  VEX_MAP_0F, 3, 1, TUPLE_T1,   0,  0, FORM_RRR | FORM_RRM, FORM_SCALAR, ER},

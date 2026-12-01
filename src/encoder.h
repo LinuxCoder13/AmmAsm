@@ -89,7 +89,8 @@ enum {
 enum {
     TUPLE_FULL = 0,   // Full Vector (N = 16/32/64 for XMM/YMM/ZMM)
     TUPLE_HALF = 1,   // Half Vector (N = 8/16/32)
-    TUPLE_T1   = 2    // Tuple1 Scalar (N = 1)
+    TUPLE_T1   = 2,   // Tuple1 Scalar (N = 1)
+    TUPLE_T1_16= 3    // For VMOVW and other with r/m16 instructions
 };
 
 enum {

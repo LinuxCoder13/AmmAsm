@@ -1696,6 +1696,10 @@ uint8_t encode_avx512_reg_reg_rm(uint8_t* mash_code, uint8_t opcode,
         case TUPLE_T1:   
             disp_scale = (W == 1) ? 8 : 4;  
             break;
+        // For VMOVW because it has r/m16
+        case TUPLE_T1_16:   
+            disp_scale = 2;  
+            break;
         default:
             disp_scale = 1;
             break;
