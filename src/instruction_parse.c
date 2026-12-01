@@ -2368,7 +2368,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
             {"vdivps",  0x5E, VEX_PP_NONE,VEX_MAP_0F, VEX_PP_NONE,VEX_MAP_0F, 3, 0, TUPLE_FULL, 0,  0, FORM_RRR | FORM_RRM, .sae = ER},
             {"vmaxpd",  0x5F, VEX_PP_66,  VEX_MAP_0F, VEX_PP_66,  VEX_MAP_0F, 3, 1, TUPLE_FULL, 0,  0, FORM_RRR | FORM_RRM, .sae = SAE},
             {"vmaxps",  0x5F, VEX_PP_NONE,VEX_MAP_0F, VEX_PP_NONE,VEX_MAP_0F, 3, 0, TUPLE_FULL, 0,  0, FORM_RRR | FORM_RRM, .sae = SAE},
-            {"vmaxsh",  0x5F, 0, 0, EVEX_PP_F3, EVEX_MAP_UNNAMED5, 3, 0, TUPLE_T1+16,              1,  0, FORM_RRR | FORM_RRM16 | FORM_RRM, FORM_SCALAR, SAE},
+            {"vmaxsh",  0x5F, 0, 0, EVEX_PP_F3, EVEX_MAP_UNNAMED5, 3, 0, TUPLE_T1_16,              1,  0, FORM_RRR | FORM_RRM16 | FORM_RRM, FORM_SCALAR, SAE},
             {"vminpd",  0x5D, VEX_PP_66,  VEX_MAP_0F, VEX_PP_66,  VEX_MAP_0F, 3, 1, TUPLE_FULL, 0,  0, FORM_RRR | FORM_RRM, .sae = SAE},
             {"vminps",  0x5D, VEX_PP_NONE,VEX_MAP_0F, VEX_PP_NONE,VEX_MAP_0F, 3, 0, TUPLE_FULL, 0,  0, FORM_RRR | FORM_RRM, .sae = SAE},
             {"vminsh",  0x5D, 0, 0, EVEX_PP_F3, EVEX_MAP_UNNAMED5, 3, 0, TUPLE_T1_16,              1,  0, FORM_RRR | FORM_RRM16 | FORM_RRM, FORM_SCALAR, SAE},
@@ -2541,7 +2541,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
 
         // Fuck you intel...
         if(only_can_be_evex){
-            if(insn->tuple == TUPLE_T1 && broatcast) goto error;
+            if((insn->tuple == TUPLE_T1 || insn->tuple == TUPLE_T1_16) && broatcast) goto error;
             if(insn->sae == SAE && (sae & 0b00011110)) goto error; /* Look src/encoder.c line 1145*/
             if(insn->sae == ER && (sae & 0b00000001)) goto error;
             if(insn->sae == NO_DECORATOR && sae) goto error;
