@@ -505,7 +505,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
             int sz = operand_bits(a);
             uint32_t imm = c->type == O_CHAR ? c->c : c->imm; 
             
-            AddrExpr* mem = &a->addr;
+            AddrExpr* mem = &b->addr;
             uint8_t is_expr = IS_EXPR_OR_PC(*c);
 
             node->ins.pc = *pc;
@@ -2522,7 +2522,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
             if(c->addr.have_index) rcbase = c->addr.index;
         }
         // ==========
-
+        // @TODO: fix: починить и разьединить RR \ DIFRR где у инструкции может быть разные векторных регистров и одинаковые
         need_evex = need_evex ? need_evex : is_avx512( inst_uses_zmm(a->reg, b->reg, c->reg), 
                                                        broatcast, a->mask_reg, 
                                                        vector_reg_bigger_than_15(ra, rb, operands == 2 ? 0 : rc), 
@@ -2539,7 +2539,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
 
         uint8_t eff_typle = (broatcast && typle != TUPLE_T1) ? TUPLE_T1 : typle;
 
-        // Fuck you intel...
+        // ============
         if(only_can_be_evex){
             if((insn->tuple == TUPLE_T1 || insn->tuple == TUPLE_T1_16) && broatcast) goto error;
             if(insn->sae == SAE && (sae & 0b00011110)) goto error; /* Look src/encoder.c line 1145*/
@@ -3031,7 +3031,10 @@ error:
         puts("");
     }
 
-
+    if(*s > 15){
+        isnt_error = 1;
+        printf("AmmAsm:%d: Error: instruction '%s' exceeds the maximum x86 instruction length of 15 bytes\n", node->line, cmd);
+    }
 
     return *s;
 }

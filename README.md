@@ -42,6 +42,8 @@ AmmAsm is a handwritten x86-64 assembler designed for simplicity and clarity, ed
 
 10) Added APX LZMA test
 
+11) Added Sha-256sum APX and non-APX version
+
 ---
 
 ## Advanced APX (Advance Performance Extension) Support

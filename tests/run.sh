@@ -277,3 +277,48 @@ else
 fi
 
 rm -rf lzma.o lzma_apx
+
+# SHA256
+
+printf "%-45s" 'Building | Running "SHA-256"...'
+
+if "$AASM" SHA256SUM/sha256sum.asm -c a.o >/dev/null 2>&1 &&
+   ld a.o -o sha256 ; then
+    echo -n "[OK] "
+else
+    echo -n "[FAIL]"
+    exit 1
+fi
+
+if ./sha256 SHA256SUM/sha256sum.asm >/dev/null 2>&1; then
+    echo "[OK]"
+else
+    echo "[FAIL]"
+    exit 1
+fi
+
+rm -rf t.bin
+
+# APX_SHA256
+
+printf "%-45s" 'Building | Running "APX_SHA-256"...'
+
+if "$AASM" APX_SHA256SUM/sha256sum.asm -c a.o >/dev/null 2>&1 &&
+   ld a.o -o sha256 ; then
+    echo -n "[OK] "
+else
+    echo -n "[FAIL]"
+    exit 1
+fi
+
+if [ ! -x "$HOME/intel/sde/sde64" ]; then
+    echo "[SKIP] SDE64 not found"
+elif "$HOME/intel/sde/sde64" -future -- ./sha256 SHA256SUM/sha256sum.asm >/dev/null 2>&1; then
+    echo "[OK]"
+else
+    status=$?
+    echo "[FAIL]"
+    exit "$status"
+fi
+ 
+rm -rf t.bin a.o sha256
