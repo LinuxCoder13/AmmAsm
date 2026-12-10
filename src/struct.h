@@ -201,3 +201,18 @@ typedef struct {
     uint8_t group;
 } Group3Insn;
 
+
+enum op { RMV, RVM, VM, RMI }; // some shit instructions such as 
+                // BEXTR, BZHI, SHLX, SHRX, SARX are swaping vex.vvvv with modrm.rm
+                // these instructions will use RMV insted of RVM
+typedef struct {
+    const char *name;
+    uint8_t opcode;
+    uint8_t pp;
+    uint8_t map;
+    int form;
+    uint8_t operands;
+
+    enum op en;
+    uint8_t regop; // modrm.reg for opcode 
+} BMI;

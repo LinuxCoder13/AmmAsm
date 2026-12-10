@@ -126,7 +126,9 @@ enum  {
     FORM_MR =    1<<8, 
     FORM_RRM16 = 1<<9,
     FORM_RRM32 = 1<<10,
-    FORM_DIFRR = 1<<11
+    FORM_DIFRR = 1<<11,
+    FORM_RMR   = 1<<12,
+    FORM_RMI   = 1<<13
 };
 
 enum {

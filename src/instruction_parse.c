@@ -2072,6 +2072,207 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
     }
 
 
+
+    // BMI1 / BMI2 
+    else if(!strcmp(cmd, "andn") ||
+            !strcmp(cmd, "bextr")||
+            !strcmp(cmd, "blsi") ||
+            !strcmp(cmd, "blsmsk")||
+            !strcmp(cmd, "blsr")||
+            !strcmp(cmd, "bzhi")||
+            !strcmp(cmd, "mulx")||
+            !strcmp(cmd, "pdep")||
+            !strcmp(cmd, "pext")||
+            !strcmp(cmd, "sarx")||
+            !strcmp(cmd, "shlx")||
+            !strcmp(cmd, "shrx")||
+            !strcmp(cmd, "rorx")){
+
+        static const BMI bmi_table[] = {
+            {"andn", 0xF2, VEX_PP_NONE, VEX_MAP_0F38, FORM_RRR | FORM_RRM, 3, RVM},
+            {"bextr",0xF7, VEX_PP_NONE, VEX_MAP_0F38, FORM_RRR | FORM_RMR, 3, RMV},
+            {"blsi",0xF3,  VEX_PP_NONE, VEX_MAP_0F38, FORM_RR  | FORM_RM,  2, VM, .regop = 3}, // /3
+            {"blsmsk",0xF3, VEX_PP_NONE,VEX_MAP_0F38, FORM_RR  | FORM_RM,  2, VM, .regop = 2}, // /2
+            {"blsr",  0xF3, VEX_PP_NONE,VEX_MAP_0F38, FORM_RR  | FORM_RM,  2, VM, .regop = 1}, // /2
+            {"bzhi", 0xF5, VEX_PP_NONE, VEX_MAP_0F38, FORM_RRR | FORM_RMR, 3, RMV},
+            {"mulx", 0xF6, VEX_PP_F2, VEX_MAP_0F38,   FORM_RRR | FORM_RRM, 3, RVM}, // by the way, {nf} mul != mulx, nasm 3.01 had this bug
+            {"pdep", 0xF5, VEX_PP_F2, VEX_MAP_0F38,   FORM_RRR | FORM_RRM, 3, RVM},
+            {"pext", 0xF5, VEX_PP_F3, VEX_MAP_0F38,   FORM_RRR | FORM_RRM, 3, RVM},
+            {"rorx", 0xF0, VEX_PP_F2, VEX_MAP_0F3A,   FORM_RRI | FORM_RMI, 3, RMI},
+            {"sarx",0xF7, VEX_PP_F3,    VEX_MAP_0F38, FORM_RRR | FORM_RMR, 3, RMV},
+            {"shlx",0xF7, VEX_PP_66,    VEX_MAP_0F38, FORM_RRR | FORM_RMR, 3, RMV},
+            {"shrx",0xF7, VEX_PP_F2,    VEX_MAP_0F38, FORM_RRR | FORM_RMR, 3, RMV},
+        };
+
+        const BMI* insn = &bmi_table[find_ins_idx(cmd, sizeof(bmi_table) / sizeof(bmi_table[0]), bmi_table)];
+
+        // =======================
+        uint8_t opcode = insn->opcode;
+        uint8_t pp = insn->pp;
+        uint8_t map = insn->map;
+        int form = insn->form;
+        uint8_t operands = insn->operands;
+        uint8_t en = insn->en;
+        uint8_t regopc = insn->regop;
+        // =======================
+        uint8_t ra = a->type == O_REG64 ? find_reg64_index(a->reg) : a->type == O_REG32 ? find_reg32_index(a->reg) : a->type == O_REG16 ? find_reg16_index(a->reg) : 0;
+        uint8_t rb = b->type == O_REG64 ? find_reg64_index(b->reg) : b->type == O_REG32 ? find_reg32_index(b->reg) : b->type == O_REG16 ? find_reg16_index(b->reg) : 0;
+        uint8_t rc = c->type == O_REG64 ? find_reg64_index(c->reg) : c->type == O_REG32 ? find_reg32_index(c->reg) : c->type == O_REG16 ? find_reg16_index(c->reg) : 0;
+        // =======================
+        uint8_t rabase =0;
+        uint8_t raindex=0;
+        uint8_t rbbase =0;
+        uint8_t rbindex=0;
+        uint8_t rcbase =0;
+        uint8_t rcindex=0;
+
+        if(a->type == O_MEM){
+            if(a->addr.have_base) rabase = a->addr.base;
+            if(a->addr.have_index) rabase = a->addr.index;
+        }
+        else if(b->type == O_MEM){
+            if(b->addr.have_base) rbbase = b->addr.base;
+            if(b->addr.have_index) rbbase = b->addr.index;
+        }
+        else{
+            if(c->addr.have_base) rcbase  = c->addr.base;
+            if(c->addr.have_index) rcbase = c->addr.index;
+        }
+        // ==========
+
+        // Almost same struct as in AVX
+        uint8_t need_evex = vector_reg_bigger_than_15(ra, rb, operands == 2 ? 0 : rc) ||  
+                            reg_in_mem_bigger_than_15( rabase, raindex, rbbase, rbindex, rcbase, rcindex) ||
+                            a->nf;
+        // ==========
+        // manage operand encoding
+        
+        if(en == RMV && b->type != O_MEM) {
+            // xchg rb, rc
+            uint8_t tmpreg = rb;
+            rb = rc;
+            rc = tmpreg;
+        }
+
+
+        if(need_evex){
+            if((opcode == 0xF5 || opcode == 0xF6 || opcode == 0xF7 || opcode == 0xF0)&& a->nf) a->nf = 0;
+            // reg, reg, reg
+            if (form & FORM_RRR && ((a->type == O_REG64 && b->type == O_REG64 && c->type == O_REG64) ||
+                                    (a->type == O_REG32 && b->type == O_REG32 && c->type == O_REG32))){
+                node->ins.pc = *pc;
+                *s = encode_NDD_APX_reg_reg_reg(machine_code, opcode,  ra, rb, rc, map, 0, /* LZ */ pp, a->type == O_REG64, a->nf, EVEX_Z0, 0); *pc += *s;
+            }
+
+            // reg, reg, mem
+            else if (form & FORM_RRM && ((a->type == O_REG64 && b->type == O_REG64 && c->type == O_MEM) ||
+                                         (a->type == O_REG32 && b->type == O_REG32 && c->type == O_MEM))){
+                node->ins.pc = *pc;
+                *s = encode_NDD_APX_reg_reg_rm(machine_code, opcode, ra, rb, &c->addr, map, 0, pp, a->type == O_REG64, a->nf, EVEX_Z0, 0); *pc += *s;
+            }
+
+            // reg, mem, reg
+            else if (form & FORM_RMR && ((a->type == O_REG64 && b->type == O_MEM && c->type == O_REG64) ||
+                                         (a->type == O_REG32 && b->type == O_MEM && c->type == O_REG32))){
+                node->ins.pc = *pc;
+                *s = encode_NDD_APX_reg_reg_rm(machine_code, opcode, ra, rc, &b->addr, map, 0, pp, a->type == O_REG64, a->nf, EVEX_Z0, 0); *pc += *s;                
+            }
+
+            // reg, reg
+            else if (form & FORM_RR &&  ((a->type == O_REG64 && b->type == O_REG64 && c->type == O_NONE) ||
+                                         (a->type == O_REG32 && b->type == O_REG32 && c->type == O_NONE))){
+                node->ins.pc = *pc;
+                *s = encode_NDD_APX_reg_reg_reg(machine_code, opcode, regopc, ra, rb, map, 0, /* LZ */ pp, a->type == O_REG64, a->nf, EVEX_Z0, 0); *pc += *s;
+            }
+// 1011
+            // reg, mem
+            else if (form & FORM_RM &&  ((a->type == O_REG64 && b->type == O_MEM && c->type == O_NONE) ||
+                                         (a->type == O_REG32 && b->type == O_MEM && c->type == O_NONE))){
+                node->ins.pc = *pc;
+                *s = encode_NDD_APX_reg_reg_rm(machine_code, opcode, regopc, ra, &b->addr, map, 0, pp, a->type == O_REG64, a->nf, EVEX_Z0, 0); *pc += *s;
+            }
+
+            // reg, reg, imm
+            else if (form & FORM_RRI &&  ((a->type == O_REG64 && b->type == O_REG64 && c->type == O_IMM) ||
+                                         (a->type == O_REG32 && b->type == O_REG32 && c->type == O_IMM))){
+                node->ins.pc = *pc;
+                *s = encode_NDD_APX_reg_reg_reg(machine_code, opcode, ra, 0, rb, map, 0, /* LZ */ pp, a->type == O_REG64, a->nf, EVEX_Z0, 0); *pc += *s;
+                machine_code[(*s)++] = (uint8_t)c->imm;
+            }
+
+            // reg, mem, imm8
+            else if (form & FORM_RMI &&  ((a->type == O_REG64 && b->type == O_MEM && c->type == O_IMM) ||
+                                          (a->type == O_REG32 && b->type == O_MEM && c->type == O_IMM))){
+                node->ins.pc = *pc;
+                *s = encode_NDD_APX_reg_reg_rm(machine_code, opcode, ra, 0, &b->addr, map, 0, pp, a->type == O_REG64, a->nf, EVEX_Z0, 0); *pc += *s;
+                machine_code[(*s)++] = (uint8_t)c->imm;
+            }   
+
+        }
+
+        else{
+            // reg, reg, reg
+            if (form & FORM_RRR && ((a->type == O_REG64 && b->type == O_REG64 && c->type == O_REG64) ||
+                                    (a->type == O_REG32 && b->type == O_REG32 && c->type == O_REG32))){
+                node->ins.pc = *pc;
+                *s = encode_avx_reg_reg_reg(machine_code, opcode, ra,rb,rc, 0, /* LZ*/ pp, map, a->type == O_REG64, 1); *pc += *s;
+            }
+
+            // reg, reg, mem
+            else if (form & FORM_RRM && ((a->type == O_REG64 && b->type == O_REG64 && c->type == O_MEM) ||
+                                         (a->type == O_REG32 && b->type == O_REG32 && c->type == O_MEM))){
+                node->ins.pc = *pc;
+                *s = encode_avx_reg_reg_mem(machine_code, opcode, ra,rb,&c->addr, 0, /* LZ*/ pp, map, a->type == O_REG64, 1); *pc += *s;
+            }
+
+            // reg, mem, reg
+            else if (form & FORM_RMR && ((a->type == O_REG64 && b->type == O_MEM && c->type == O_REG64) ||
+                                         (a->type == O_REG32 && b->type == O_MEM && c->type == O_REG32))){
+                node->ins.pc = *pc;
+                *s = encode_avx_reg_reg_mem(machine_code, opcode, ra,rc,&b->addr, 0, /* LZ*/ pp, map, a->type == O_REG64, 1); *pc += *s;
+            }
+
+            // reg, reg
+            else if (form & FORM_RR &&  ((a->type == O_REG64 && b->type == O_REG64 && c->type == O_NONE) ||
+                                    (a->type == O_REG32 && b->type == O_REG32 && c->type == O_NONE))){
+                node->ins.pc = *pc;
+                *s = encode_avx_reg_reg_reg(machine_code, opcode, regopc,ra,rb, 0, /* LZ*/ pp, map, a->type == O_REG64, 1); *pc += *s;
+            }
+
+            // reg, mem
+            else if (form & FORM_RM &&  ((a->type == O_REG64 && b->type == O_MEM && c->type == O_NONE) ||
+                                         (a->type == O_REG32 && b->type == O_MEM && c->type == O_NONE))){
+                node->ins.pc = *pc;
+                *s = encode_avx_reg_reg_mem(machine_code, opcode, regopc,ra,&b->addr, 0, /* LZ*/ pp, map, a->type == O_REG64, 1); *pc += *s;
+            }
+
+            // reg, reg, imm8
+            else if (form & FORM_RRI &&  ((a->type == O_REG64 && b->type == O_REG64 && c->type == O_IMM) ||
+                                          (a->type == O_REG32 && b->type == O_REG32 && c->type == O_IMM))){
+                node->ins.pc = *pc;
+                *s = encode_avx_reg_reg_reg(machine_code, opcode, ra,0,rb, 0, /* LZ*/ pp, map, a->type == O_REG64, 1); *pc += *s;
+                machine_code[(*s)++] = (uint8_t)c->imm;
+            }
+
+            // reg, mem, imm8
+            else if (form & FORM_RMI &&  ((a->type == O_REG64 && b->type == O_MEM && c->type == O_IMM) ||
+                                         (a->type == O_REG32 && b->type == O_MEM  && c->type == O_IMM))){
+                node->ins.pc = *pc;
+                *s = encode_avx_reg_reg_mem(machine_code, opcode, ra,0,&b->addr, 0, /* LZ*/ pp, map, a->type == O_REG64, 1); *pc += *s;
+                machine_code[(*s)++] = (uint8_t)c->imm;
+            }
+        }
+
+    } else if(!strcmp(cmd, "tzcnt")){ // also BMI1 but can't encode via VEX. Using legacy encoder
+        node->ins.pc = *pc;
+        if(a->type == O_REG16 && b->type == O_REG16) { *s = encode_two_byte_opcode_reg(machine_code, 0xBC, find_reg16_index(a->reg), find_reg16_index(b->reg), 16, 0xF3);}
+        else if(a->type == O_REG16 && b->type == O_MEM) { *s = encode_inst_reg_rm2(machine_code, 0xBC, find_reg16_index(a->reg), &b->addr, 16, 0xF3);}
+        else if(a->type == O_REG32 && b->type == O_REG32) { *s = encode_two_byte_opcode_reg(machine_code, 0xBC, find_reg32_index(a->reg), find_reg32_index(b->reg), 32, 0xF3);}
+        else if(a->type == O_REG32 && b->type == O_MEM) { *s = encode_inst_reg_rm2(machine_code, 0xBC, find_reg32_index(a->reg), &b->addr, 32, 0xF3);}
+        else if(a->type == O_REG64 && b->type == O_REG64) { *s = encode_two_byte_opcode_reg(machine_code, 0xBC, find_reg64_index(a->reg), find_reg64_index(b->reg), 64, 0xF3);}
+        else if(a->type == O_REG64 && b->type == O_MEM) { *s = encode_inst_reg_rm2(machine_code, 0xBC, find_reg64_index(a->reg), &b->addr, 64, 0xF3);}
+    }
+
     // SSE XMM register instructions
     else if (!strcmp(cmd, "movaps") ||
         !strcmp(cmd, "movups") ||
@@ -2511,15 +2712,15 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
 
         if(a->type == O_MEM){
             if(a->addr.have_base) rabase = a->addr.base;
-            if(a->addr.have_index) rabase = a->addr.index;
+            if(a->addr.have_index) raindex = a->addr.index;
         }
         else if(b->type == O_MEM){
             if(b->addr.have_base) rbbase = b->addr.base;
-            if(b->addr.have_index) rbbase = b->addr.index;
+            if(b->addr.have_index) rbindex = b->addr.index;
         }
         else{
             if(c->addr.have_base) rcbase  = c->addr.base;
-            if(c->addr.have_index) rcbase = c->addr.index;
+            if(c->addr.have_index) rcindex = c->addr.index;
         }
         // ==========
         // @TODO: fix: починить и разьединить RR \ DIFRR где у инструкции может быть разные векторных регистров и одинаковые

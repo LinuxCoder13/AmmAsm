@@ -297,7 +297,7 @@ uint8_t encode_two_byte_opcode_reg(uint8_t *mash_code, uint8_t opcode, uint8_t d
     modrm = emit_modrm(0b11, reg, rm);
 
     if(is_apx){
-        if(prefix == 0x66) mash_code[pos++] = prefix;
+        if(prefix) mash_code[pos++] = prefix;
         mash_code[pos++] = rex2;
         mash_code[pos++] = rex;
     }
@@ -549,7 +549,7 @@ uint8_t encode_inst_reg_rm2( uint8_t *machine_code, uint8_t opcode2, uint8_t reg
     Modrm_SIB out = gen_modrm_sib(expr, reg);
     if(out.has_seg) machine_code[pos++] = out.seg;
     if(is_apx){
-        if(prefix == 0x66 || prefix == 0xF3) machine_code[pos++] = prefix;
+        if(prefix) machine_code[pos++] = prefix;
         machine_code[pos++] = rex2;
         machine_code[pos++] = rex;
     }
