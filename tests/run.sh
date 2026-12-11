@@ -322,3 +322,49 @@ else
 fi
  
 rm -rf t.bin a.o sha256
+
+# Chess
+
+printf "%-45s" 'Building | Running "chess"...'
+
+if "$AASM" chess/chess.asm -c chess.o >/dev/null 2>&1 &&
+   gcc -no-pie -nostartfiles chess.o -o chess_bin >/dev/null 2>&1; then
+    echo -n "[OK] "
+else
+    echo -n "[FAIL]"
+    exit 1
+fi
+
+if printf "e2e4\ne7e5\nd1f3\na7a6\nf1c4\na6a5\nf3f7\n" | ./chess_bin 2>/dev/null | grep -q "Checkmate! White wins."; then
+    echo "[OK]"
+else
+    echo "[FAIL]"
+    rm -f chess.o chess_bin
+    exit 1
+fi
+
+rm -f chess.o chess_bin
+
+# APX_chess
+
+printf "%-45s" 'Building | Running "APX_chess"...'
+
+if "$AASM" APX_chess/chess.asm -c apx_chess.o >/dev/null 2>&1 &&
+   gcc -no-pie -nostartfiles apx_chess.o -o apx_chess_bin >/dev/null 2>&1; then
+    echo -n "[OK] "
+else
+    echo -n "[FAIL]"
+    exit 1
+fi
+
+if [ ! -x "$HOME/intel/sde/sde64" ]; then
+    echo "[SKIP] SDE64 not found"
+elif printf "e2e4\ne7e5\nd1f3\na7a6\nf1c4\na6a5\nf3f7\n" | "$HOME/intel/sde/sde64" -future -- ./apx_chess_bin 2>/dev/null | grep -q "Checkmate! White wins."; then
+    echo "[OK]"
+else
+    echo "[FAIL]"
+    rm -f apx_chess.o apx_chess_bin
+    exit 1
+fi
+
+rm -f apx_chess.o apx_chess_bin

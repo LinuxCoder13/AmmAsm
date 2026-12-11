@@ -145,6 +145,7 @@ const char *CMDS[] = {
     "jmp",
     "jmpabs", // APX
     "jne",
+    "jns",
     "jnz",
     "jz",
     "lahf",
@@ -412,7 +413,7 @@ const int CMDS_COUNT = sizeof(CMDS) / sizeof(CMDS[0]) - 1;
 
 const char *JCC[] = {
     "ja", "jae", "jb", "jbe", "jc", "je", "jg", "jge", "jl", "jle",
-    "jne", "jnz", "jz", NULL
+    "jne", "jns", "jnz", "jz", NULL
 };
 
 const int JCC_COUNT = sizeof(JCC) / sizeof(JCC[0]) -1;

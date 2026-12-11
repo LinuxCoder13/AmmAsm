@@ -1400,6 +1400,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
         else if (!strcmp(node->cmd, "ja"))  opcode2 = 0x87;
         else if (!strcmp(node->cmd, "jae"))  opcode2 = 0x83;
         else if (!strcmp(node->cmd, "jbe"))  opcode2 = 0x86;
+        else if (!strcmp(node->cmd, "jns")) opcode2 = 0x89;
 
         node->machine_code[pos++] = 0x0F;
         node->machine_code[pos++] = opcode2;
@@ -2275,6 +2276,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
         else if(a->type == O_REG32 && b->type == O_MEM) { *s = encode_inst_reg_rm2(machine_code, 0xBC, find_reg32_index(a->reg), &b->addr, 32, 0xF3);}
         else if(a->type == O_REG64 && b->type == O_REG64) { *s = encode_two_byte_opcode_reg(machine_code, 0xBC, find_reg64_index(a->reg), find_reg64_index(b->reg), 64, 0xF3);}
         else if(a->type == O_REG64 && b->type == O_MEM) { *s = encode_inst_reg_rm2(machine_code, 0xBC, find_reg64_index(a->reg), &b->addr, 64, 0xF3);}
+        *pc += *s;
     }
 
     // SSE XMM register instructions
