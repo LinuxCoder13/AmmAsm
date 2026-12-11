@@ -44,6 +44,8 @@ AmmAsm is a handwritten x86-64 assembler designed for simplicity and clarity, ed
 
 11) Added Sha-256sum APX and non-APX version
 
+12) Added BMI1 / BMI2 full support
+
 ---
 
 ## Advanced APX (Advance Performance Extension) Support
@@ -162,7 +164,7 @@ gcc hello.o -o hello
 
 ## Features
 
-- Basic SSE/SSE2/AVX1/AVX2/AVX-512 support(VEX/EVEX full suport)
+- Basic SSE/SSE2/AVX1/AVX2/AVX-512/BMI1/BMI2 support(VEX/EVEX full support)
 - Advanced APX(Advanced Performance Extensions) support
 - Macro system (v2.2.0)
 - Compatible with GNU ld and GCC object-file linking
@@ -264,7 +266,7 @@ Emits x86-64 machine code per AST node.
 - ModR/M and SIB encoding via encode_inst_rm_rm()
 - Displacement and immediate encoding (little-endian)
 - Placeholder bytes (0x00000000) for unresolved label references
-- SSE/SSE2/AVX/AVX2/AVX512/APX
+- SSE/SSE2/AVX/AVX2/AVX512/APX/BMI1/BMI2
 
 ### 5. Linker (collect_labels + resolve_labels)
 

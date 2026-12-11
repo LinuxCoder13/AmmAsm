@@ -2196,16 +2196,18 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
             else if (form & FORM_RRI &&  ((a->type == O_REG64 && b->type == O_REG64 && c->type == O_IMM) ||
                                          (a->type == O_REG32 && b->type == O_REG32 && c->type == O_IMM))){
                 node->ins.pc = *pc;
-                *s = encode_NDD_APX_reg_reg_reg(machine_code, opcode, ra, 0, rb, map, 0, /* LZ */ pp, a->type == O_REG64, a->nf, EVEX_Z0, 0); *pc += *s;
+                *s = encode_NDD_APX_reg_reg_reg(machine_code, opcode, ra, 0, rb, map, 0, /* LZ */ pp, a->type == O_REG64, a->nf, EVEX_Z0, 0);
                 machine_code[(*s)++] = (uint8_t)c->imm;
+                *pc += *s;
             }
 
             // reg, mem, imm8
             else if (form & FORM_RMI &&  ((a->type == O_REG64 && b->type == O_MEM && c->type == O_IMM) ||
                                           (a->type == O_REG32 && b->type == O_MEM && c->type == O_IMM))){
                 node->ins.pc = *pc;
-                *s = encode_NDD_APX_reg_reg_rm(machine_code, opcode, ra, 0, &b->addr, map, 0, pp, a->type == O_REG64, a->nf, EVEX_Z0, 0); *pc += *s;
+                *s = encode_NDD_APX_reg_reg_rm(machine_code, opcode, ra, 0, &b->addr, map, 0, pp, a->type == O_REG64, a->nf, EVEX_Z0, 0);
                 machine_code[(*s)++] = (uint8_t)c->imm;
+                *pc += *s;
             }   
 
         }
@@ -2250,16 +2252,18 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
             else if (form & FORM_RRI &&  ((a->type == O_REG64 && b->type == O_REG64 && c->type == O_IMM) ||
                                           (a->type == O_REG32 && b->type == O_REG32 && c->type == O_IMM))){
                 node->ins.pc = *pc;
-                *s = encode_avx_reg_reg_reg(machine_code, opcode, ra,0,rb, 0, /* LZ*/ pp, map, a->type == O_REG64, 1); *pc += *s;
+                *s = encode_avx_reg_reg_reg(machine_code, opcode, ra,0,rb, 0, /* LZ*/ pp, map, a->type == O_REG64, 1);
                 machine_code[(*s)++] = (uint8_t)c->imm;
+                *pc += *s;
             }
 
             // reg, mem, imm8
             else if (form & FORM_RMI &&  ((a->type == O_REG64 && b->type == O_MEM && c->type == O_IMM) ||
                                          (a->type == O_REG32 && b->type == O_MEM  && c->type == O_IMM))){
                 node->ins.pc = *pc;
-                *s = encode_avx_reg_reg_mem(machine_code, opcode, ra,0,&b->addr, 0, /* LZ*/ pp, map, a->type == O_REG64, 1); *pc += *s;
+                *s = encode_avx_reg_reg_mem(machine_code, opcode, ra,0,&b->addr, 0, /* LZ*/ pp, map, a->type == O_REG64, 1);
                 machine_code[(*s)++] = (uint8_t)c->imm;
+                *pc += *s;
             }
         }
 
