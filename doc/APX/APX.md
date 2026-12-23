@@ -43,9 +43,8 @@ for `add rax, rbx, rcx ; 6 byte`
 equivalent is 
 
 ```asm
-   add rbx, rcx ; 3 byte
    mov rax, rbx ; 3 byte
-   sub rbx, rcx ; 3 byte (return value back)
+   add rax, rcx ; 3 byte
 ```
 
 Example 2:
@@ -55,9 +54,8 @@ for `inc r30, rcx ; 6 byte`
 equivalent is
 
 ```asm
-    inc rcx ; 3 byte
     mov r30, rcx ; 4 byte
-    dec rcx ; 3 byte
+    inc r30      ; 4 byte
 ```
 
 ## 3. NF
@@ -118,11 +116,11 @@ Pseudo code:
 
 ```c
     if (ZF){
-        if(rax & 0x20){
-            ZF = 1;
+        if(rax & 0b00100000){
+            ZF = 0;
         }
         else{
-            ZF = 0;
+            ZF = 1;
         }
     }
     else{
@@ -166,7 +164,7 @@ Example:
     pop2 rbx, rax
 ```
 
-Important notes: `b64` and `v64` must be different registers, else #UD. Nether `b64` nor `v64` can be `rsp`, else #UD. NASM ignores this checks, why?? Idk. And for this insructions, stack must be aligned by 16, else #GP.
+Important notes: `b64` and `v64` must be different registers for `pop2`, else #UD. Nether `b64` nor `v64` can be `rsp` for `pop2`, else #UD. NASM ignores this checks, why?? Idk. And for this insructions, stack must be aligned by 16, else #GP.
 
 ## 7. JMPABS
 
