@@ -323,7 +323,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
         // reg, imm
         // {nf} reg, imm
         if ((a->type == O_REG64 || a->type == O_REG32 || a->type == O_REG16 || a->type == O_REG8) && (IS_EXPR_OR_IMM_OR_PC(*b) || b->type == O_CHAR) && c->type == O_NONE) {
-            if(insn->group == 7 && a->nf) goto error;
+            if((insn->group == 7 || insn->group == 2 || insn->group == 3) && a->nf) goto error;
             int dest = reg_index(a);
             int sz  = operand_bits(a);
             
@@ -342,7 +342,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                   (a->type == O_REG16 && b->type == O_REG16) ||
                   (a->type == O_REG8  && b->type == O_REG8 ))&& 
                   c->type == O_NONE) {
-
+            if((insn->group == 7 || insn->group == 2 || insn->group == 3) && a->nf) goto error;
             int dest = reg_index(a);
             int src  = reg_index(b);
             int sz   = operand_bits(a);
@@ -363,7 +363,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
         // reg, mem
         // {nf} reg, mem
         else if ((a->type == O_REG64 || a->type == O_REG32 || a->type == O_REG16 || a->type == O_REG8) && b->type == O_MEM && c->type == O_NONE) {
-
+            if((insn->group == 7 || insn->group == 2 || insn->group == 3) && a->nf) goto error;
             int reg = reg_index(a);
             int sz  = operand_bits(a);
             uint8_t opcode = a->type == O_REG8 ? insn->op_reg8_mem : insn->op_reg_mem;
@@ -386,7 +386,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
         // mem, reg
         // {nf} mem, reg
         else if (a->type == O_MEM && (b->type == O_REG64 || b->type == O_REG32 || b->type == O_REG16 || b->type == O_REG8) && c->type == O_NONE) {
-
+            if((insn->group == 7 || insn->group == 2 || insn->group == 3) && a->nf) goto error;
             int reg = reg_index(b);
             int sz  = operand_bits(b);
             uint8_t opcode = b->type == O_REG8 ?  insn->op_mem_reg8 : insn->op_mem_reg;
@@ -408,7 +408,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
         // mem, imm
         // {nf} mem, imm
         else if (a->type == O_MEM && IS_EXPR_OR_IMM_OR_PC_OR_CHAR(*b) && node->ins.operands[1].imm_sz && c->type == O_NONE) {
-
+            if((insn->group == 7 || insn->group == 2 || insn->group == 3) && a->nf) goto error;
             int sz = node->ins.operands[1].imm_sz * 8;
             uint32_t imm = b->type == O_CHAR ? b->c : b->imm;
             uint8_t opcode = sz == 8 ? 0x80 : 0x81;
@@ -800,20 +800,13 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
         else if((a->type == O_REG8  && b->type == O_REG8 )|| 
                 (a->type == O_REG16 && b->type == O_REG16)||
                 (a->type == O_REG32 && b->type == O_REG32)||
-                (a->type == O_REG64 && b->type == O_REG64)){
+                (a->type == O_REG64 && b->type == O_REG64) && c->type == O_NONE){
             if(insn->group != 2 && insn->group != 3) goto error;
 
             int reg = reg_index(a);
             int src = reg_index(b);
             int sz = operand_bits(a);
             
-            /* 
-                Nasm encodes mul reg, reg as imul reg, reg. AmmAsm does not support this sugar yet.
-
-                Basicly nf + mul -> Nasm encodes via VEX prefix as xmul which is BMI2 instruction.
-                AmmAsm does not supports BMI yet. so we are exiting with error ;(
-            */
-
             if(a->nf && insn->group == 2) goto error;
 
             node->ins.pc = *pc;
@@ -838,7 +831,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
             node->ins.pc = *pc;
             *s = encode_NDD_APX_reg_reg_rm(machine_code, sz == 8 ? 0xF6 : 0xf7, 
                 insn->group,
-                reg_index(b),
+                reg_index(a),
                 mem,
                 EVEX_MAP_APX,
                 0,
@@ -1481,7 +1474,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
     }
 
     // cmovcc
-    else if (!strncasecmp(cmd, "cmov", 4)) {
+    else if (!strncmp(cmd, "cmov", 4)) {
         
         static const CmovccInsn movcc_table[] = {
             {"cmova",   0x47},
@@ -1605,7 +1598,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
     }
 
     // setcc
-    else if (!strncasecmp(cmd, "set", 3)) {
+    else if (!strncmp(cmd, "set", 3)) {
 
         static const SetccInsn setcc_table[] = {
             {"seta",    0x97},
@@ -1669,8 +1662,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                     EVEX_PP_F2 , 0, EVEX_K0, 0, 1);
             *pc += *s;
         }
-
-        // {zu} mem8
+        // {zu} mem8 - maybe in future versions i will give warn or won't gave user to assemble this, as we can't zero the memory
         else if(a->type == O_MEM && b->type == O_NONE && a->zu){
             node->ins.pc = *pc;
                 *s = encode_NDD_APX_reg_reg_rm(machine_code, opcode - 0x50 , // must be.
@@ -1723,6 +1715,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
             {"ctesto",   0x00, 0x85, 0x86},
             {"ctests",   0x08, 0x85, 0x86},
             {"ctestt",   0x0A, 0x85, 0x86},
+            {"ctestz",   0x04, 0x85, 0x86},
         };
 
         uint8_t is_ccmp  = strncmp(cmd, "ccmp", 4) == 0; 
@@ -2269,6 +2262,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
         }
 
     } else if(!strcmp(cmd, "tzcnt")){ // also BMI1 but can't encode via VEX. Using legacy encoder
+        // TODO: add EVEX promotion for {nf} (whata hell?? why I can't encode with VEX but can EVEX????)
         node->ins.pc = *pc;
         if(a->type == O_REG16 && b->type == O_REG16) { *s = encode_two_byte_opcode_reg(machine_code, 0xBC, find_reg16_index(a->reg), find_reg16_index(b->reg), 16, 0xF3);}
         else if(a->type == O_REG16 && b->type == O_MEM) { *s = encode_inst_reg_rm2(machine_code, 0xBC, find_reg16_index(a->reg), &b->addr, 16, 0xF3);}
@@ -2610,7 +2604,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
             {"vmovss", 0x10, VEX_PP_F3, VEX_MAP_0F, EVEX_PP_F3, EVEX_MAP_0F,  3, 0,  TUPLE_T1,  0,  0, FORM_RM | FORM_MR | FORM_RRR, FORM_SCALAR, NO_DECORATOR},
             {"vmovupd", 0x10, VEX_PP_66,  VEX_MAP_0F, VEX_PP_66,  VEX_MAP_0F, 2, 1, TUPLE_FULL, 0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
             {"vmovups", 0x10, VEX_PP_NONE,VEX_MAP_0F, VEX_PP_NONE,VEX_MAP_0F, 2, 0, TUPLE_FULL, 0,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
-            {"vmovw",  0x6E,0,0,EVEX_PP_66,EVEX_MAP_UNNAMED5, 2, 0, TUPLE_T1_16, 1, 0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
+            {"vmovw",  0x6E,0,0,EVEX_PP_66,EVEX_MAP_UNNAMED5, 2, 0, TUPLE_T1_16,                1,  0, FORM_RR | FORM_RM | FORM_MR, .sae = NO_DECORATOR},
             {"vmulpd",  0x59, VEX_PP_66,  VEX_MAP_0F, VEX_PP_66,  VEX_MAP_0F, 3, 1, TUPLE_FULL, 0,  0, FORM_RRR | FORM_RRM, .sae = ER},
             {"vmulps",  0x59, VEX_PP_NONE,VEX_MAP_0F, VEX_PP_NONE,VEX_MAP_0F, 3, 0, TUPLE_FULL, 0,  0, FORM_RRR | FORM_RRM, .sae = ER},
             {"vmulsd",  0x59, VEX_PP_F2,  VEX_MAP_0F, VEX_PP_F2,  VEX_MAP_0F, 3, 1, TUPLE_T1,   0,  0, FORM_RRR | FORM_RRM, FORM_SCALAR, ER},
@@ -2729,7 +2723,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
             if(c->addr.have_index) rcindex = c->addr.index;
         }
         // ==========
-        // @TODO: fix: починить и разьединить RR \ DIFRR где у инструкции может быть разные векторных регистров и одинаковые
+        // @TODO: fix: сделать битовую логику где берутся комбинации операндов O_* сжимаются через OR и больше не будет конфликтов
         need_evex = need_evex ? need_evex : is_avx512( inst_uses_zmm(a->reg, b->reg, c->reg), 
                                                        broatcast, a->mask_reg, 
                                                        vector_reg_bigger_than_15(ra, rb, operands == 2 ? 0 : rc), 
@@ -2789,7 +2783,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
             }
                 
             // reg, mem 
-            else if(form & FORM_RM && ((a->type == O_XMM || a->type == O_YMM) && b->type == O_MEM)){
+            else if(form & FORM_RM && ((a->type == O_XMM || a->type == O_YMM || a->type == O_ZMM) && b->type == O_MEM)){
                     node->ins.pc = *pc;
                     AddrExpr *mem = &b->addr;
                     switch(node->ins.operands[1].imm_sz){
@@ -2803,7 +2797,7 @@ uint8_t parseInst(AST* node, uint64_t *pc) {
                     *s = encode_avx512_reg_reg_rm( machine_code, opcode, find_xmm_index(a->reg), 0, mem,evex_map, 
                         node->ins.operands[1].imm_sz == 16 ? EVEX_XMM :
                         node->ins.operands[1].imm_sz == 32 ? EVEX_YMM :
-                        node->ins.operands[1].imm_sz == 64 ? EVEX_ZMM : EVEX_XMM,
+                        node->ins.operands[1].imm_sz == 64 ? EVEX_ZMM : EVEX_XMM, // xmm for vmovw
                         evex_pp, W, evex_aaa, evex_z, eff_typle, broatcast);
                     *pc += *s;
             }

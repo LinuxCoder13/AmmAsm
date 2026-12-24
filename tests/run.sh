@@ -368,3 +368,56 @@ else
 fi
 
 rm -f apx_chess.o apx_chess_bin
+
+
+# 3DDonut
+printf "%-45s" 'Building | Running "3DDonut"...'
+
+if "$AASM" 3DDonut/donut.asm -c donut.o >/dev/null 2>&1 &&
+   gcc -no-pie -nostartfiles donut.o -lc -o donut >/dev/null 2>&1; then
+    echo -n "[OK] "
+else
+    echo "[FAIL]"
+    rm -f donut.o donut
+    exit 1
+fi
+
+timeout 1s ./donut >/dev/null 2>&1
+if [ $? -eq 124 ]; then
+    echo "[OK]"
+else
+    echo "[FAIL]"
+    rm -f donut.o donut
+    exit 1
+fi
+
+rm -f donut.o donut
+
+
+# APX_3DDonut
+printf "%-45s" 'Building | Running "APX_3DDonut"...'
+
+if "$AASM" APX_3DDonut/donut.asm -c apx_donut.o >/dev/null 2>&1 &&
+   gcc -no-pie -nostartfiles apx_donut.o -lc -o apx_donut >/dev/null 2>&1; then
+    echo -n "[OK] "
+else
+    echo "[FAIL]"
+    rm -f apx_donut.o apx_donut
+    exit 1
+fi
+
+if [ ! -x "$HOME/intel/sde/sde64" ]; then
+    echo "[SKIP] SDE64 not found"
+else
+    timeout 1s "$HOME/intel/sde/sde64" -future -- ./apx_donut >/dev/null 2>&1
+    status=$?
+    if [ "$status" -eq 124 ]; then
+        echo "[OK]"
+    else
+        echo "[FAIL]"
+        rm -f apx_donut.o apx_donut
+        exit "$status"
+    fi
+fi
+
+rm -f apx_donut.o apx_donut

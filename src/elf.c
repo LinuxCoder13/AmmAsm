@@ -68,11 +68,11 @@ int GenObjElfFile(FILE *fl, const char *src_filename) {
     /*  1. Scan AST: collect .data bytes and .text machine code */
  
     uint32_t data_size = 0; // len
-    uint32_t data_cap = 256 * 1024;
+    uint32_t data_cap = 4 * 1024;
     uint8_t  *data_buf = malloc(data_cap);
  
     uint32_t text_size = 0; // len
-    uint32_t text_cap = 256 * 1024;
+    uint32_t text_cap = 4 * 1024;
     uint8_t  *text_buf = malloc(text_cap);
 
     uint64_t bss_size = 0;
@@ -187,7 +187,7 @@ int GenObjElfFile(FILE *fl, const char *src_filename) {
     }
      
     if (bss_start_idx >= 0) {
-        uint32_t off = 0;
+        uint64_t off = 0;
         for (int i = bss_start_idx + 1; i < ast_len; i++) {
             if (ast[i].type == AST_SECTION) break;
             if (ast[i].type == AST_LABEL) {
@@ -195,6 +195,10 @@ int GenObjElfFile(FILE *fl, const char *src_filename) {
             }
             if (ast[i].type == AST_BSS_RES) {
                 off += ast[i].bss_res.res; // already evaluted       
+            }
+
+            if(ast[i].type == AST_ALIGN){
+                off += emit_bss_align(ast[i], &off);
             }
         }
     }
@@ -466,7 +470,7 @@ int GenObjElfFile(FILE *fl, const char *src_filename) {
                             uint64_t imm_reloc_off =
                                 (ast[i].ins.pc - text_start_pc) +
                                 (ast[i].machine_code_len - 4);
-                            uint32_t vaddr = find_lab_addr(lab2);
+                            uint32_t vaddr = find_lab_addr(lab2).addr;
                             uint32_t imm32 = *(uint32_t*)(ast[i].machine_code + ast[i].machine_code_len - 4);
     
                             relas[rela_count].r_offset = imm_reloc_off;
@@ -501,9 +505,9 @@ int GenObjElfFile(FILE *fl, const char *src_filename) {
                         }
                     }
 
-                    uint64_t vaddr = find_lab_addr(lab);
-                    uint64_t expr = resolve_expr(ast[i].ins.operands[0].expr, ast[i].ins.pc, ast[i].line);
-                    uint64_t constev = (int64_t)expr - (int64_t)vaddr;
+                    uint64_t vaddr = find_lab_addr(lab).addr;
+                    resolve_expr_cont expr_cont = resolve_expr(ast[i].ins.operands[0].expr, ast[i].ins.pc, ast[i].line);
+                    uint64_t constev = (int64_t)expr_cont.addr - (int64_t)vaddr;
 
                     relas[rela_count].r_offset = reloc_off;
                     relas[rela_count].r_info   = ((uint64_t)sym_idx << 32) | R_X86_64_PC32; // symbol indx + disp32
@@ -553,7 +557,7 @@ int GenObjElfFile(FILE *fl, const char *src_filename) {
                             (ast[i].ins.pc - text_start_pc) +
                             (ast[i].machine_code_len - 4);
 
-                        uint32_t vaddr = find_lab_addr(lab2);
+                        uint32_t vaddr = find_lab_addr(lab2).addr;
                         uint32_t imm32 = *(uint32_t*)(ast[i].machine_code + ast[i].machine_code_len - 4);
 
                         relas[rela_count].r_offset = imm_reloc_off;
@@ -568,6 +572,8 @@ int GenObjElfFile(FILE *fl, const char *src_filename) {
                 // resolving R_X86_64_64
                 else if (oper->type == O_EXPR && expr_label_count(&oper->expr) == 1) {
                     int sym_idx = data_section_sym_idx;
+                    uint8_t idx = ast[i].ins.operands[0].type == O_EXPR ? 0 :
+                                  ast[i].ins.operands[1].type == O_EXPR ? 1 : 2; 
                     uint8_t *lab = NULL;
                     for (int k = 0; k < oper->expr.count; k++) {
                         if (oper->expr.tokens[k].type == T_LAB) {
@@ -591,13 +597,13 @@ int GenObjElfFile(FILE *fl, const char *src_filename) {
                         }
                     }
 
-                    uint64_t vaddr = find_lab_addr(lab);
-                    uint64_t imm64 = *(uint64_t*)(ast[i].machine_code + ast[i].machine_code_len - 8);
+                    uint64_t lab_vaddr = find_lab_addr(lab).addr;
+                    uint64_t vaddr = resolve_expr(ast[i].ins.operands[idx].expr, ast[i].ins.pc, ast[i].line).addr;
                     uint64_t reloc_off = (ast[i].ins.pc - text_start_pc) + (ast[i].machine_code_len - 8);
 
                     relas[rela_count].r_offset = reloc_off;
                     relas[rela_count].r_info   = ((uint64_t)sym_idx << 32) | R_X86_64_64;
-                    relas[rela_count].r_addend = (int64_t)imm64 - vaddr;
+                    relas[rela_count].r_addend = (int64_t)vaddr - lab_vaddr;
                     rela_count++;
 
                    //memset(text_buf + reloc_off, 0, 8);

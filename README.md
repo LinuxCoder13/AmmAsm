@@ -2,14 +2,13 @@
      
 <img align="left" src="logo/logo.png" width="140">
 
-AmmAsm - Assembler that sucks less.
 
 ![GitHub last commit](https://img.shields.io/github/last-commit/LinuxCoder13/AmmAsm)
 ![Version](https://img.shields.io/badge/version-v3.0.2-blue)
 ![Platform](https://img.shields.io/badge/platform-Linux_x86--64-success)
 
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Status](https://img.shields.io/badge/status-maintenance--only-yellow)
+![Status](https://img.shields.io/badge/status-active-success)
 ![Commits](https://img.shields.io/github/commit-activity/m/LinuxCoder13/AmmAsm)
 [![tests](https://github.com/LinuxCoder13/AmmAsm/actions/workflows/tests.yaml/badge.svg)](https://github.com/LinuxCoder13/AmmAsm/actions/workflows/tests.yaml)
 <br clear="left"/>
@@ -47,6 +46,8 @@ AmmAsm is a handwritten x86-64 assembler designed for simplicity and clarity, ed
 12) Added `BMI1` / `BMI2` full support
 
 13) Added Chess via `BMI1` / `BMI2` and APX build
+
+14) Added 3D Donut APX, AVX-512 and non-APX version
 
 ---
 

@@ -26,4 +26,4 @@ extern void resolve_labels();
 
 extern void expand_local_labels();
 
-extern uint64_t resolve_expr(Expr expr, uint64_t pc, int line);
+extern resolve_expr_cont resolve_expr(Expr expr, uint64_t pc, int line);

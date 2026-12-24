@@ -33,6 +33,10 @@ typedef struct {
     int tok_len, tok_cap; 
 } Expr;
 
+typedef struct {
+    uint64_t addr;
+    uint8_t has_externed;
+} resolve_expr_cont;
 
 typedef struct {
     OperandType type;

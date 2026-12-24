@@ -194,20 +194,20 @@ void resolve_labels() {
                   is2arrin(JCC, JCC_COUNT, node->cmd)) &&
                   IS_EXPR_OR_PC(node->ins.operands[0])) {
             
-            uint64_t addr = resolve_expr(node->ins.operands[0].expr, node->ins.pc, node->line);
+            resolve_expr_cont expr_cont = resolve_expr(node->ins.operands[0].expr, node->ins.pc, node->line);
             int32_t rel32;
-            if(addr == (uint64_t)-2) rel32 = 0x0; 
-            else rel32 = (int32_t)(addr - (node->ins.pc + node->machine_code_len));
+            if(expr_cont.has_externed) rel32 = 0x0; 
+            else rel32 = (int32_t)(expr_cont.addr - (node->ins.pc + node->machine_code_len));
             *(uint32_t*)(node->machine_code + node->machine_code_len - 4) = rel32;
         }
 
         // JMPABS (ABS64)
         if (!strcmp(node->cmd, "jmpabs") && IS_EXPR_OR_PC(node->ins.operands[0])) {
             
-            uint64_t addr = resolve_expr(node->ins.operands[0].expr, node->ins.pc, node->line);
+            resolve_expr_cont expr_cont = resolve_expr(node->ins.operands[0].expr, node->ins.pc, node->line);
             uint64_t abs64;
-            if(addr == (uint64_t)-2) abs64 = 0x0; 
-            else abs64 = addr;
+            if(expr_cont.has_externed) abs64 = 0x0; 
+            else abs64 = expr_cont.addr;
             *(uint64_t*)(node->machine_code + node->machine_code_len - 8) = abs64;
         }
 
@@ -229,7 +229,7 @@ void resolve_labels() {
                     exit(1);
                 }
 
-                uint64_t addr_for_disp = find_lab_addr(mem->label);
+                uint64_t addr_for_disp = find_lab_addr(mem->label).addr;
                 if (addr_for_disp == (uint64_t)-1) {
                     fprintf(stderr, "AmmAsm:%d: undefined label '%s' in RIP-relative addressing\n", ast[i].line, mem->label);
                     exit(1);
@@ -243,9 +243,9 @@ void resolve_labels() {
                 
                 // inst [mem], label
                 if(node->ins.operands[1].type == O_EXPR){
-                    uint32_t expr_addr = (uint32_t)resolve_expr(node->ins.operands[1].expr, node->ins.pc, node->line);
-                    if(expr_addr == (uint32_t)-2) *(uint32_t*)(node->machine_code + node->machine_code_len - 4) = 0x0;
-                    else *(uint32_t*)(node->machine_code + node->machine_code_len - 4) = expr_addr;
+                    resolve_expr_cont expr_cont = resolve_expr(node->ins.operands[1].expr, node->ins.pc, node->line);
+                    if(expr_cont.has_externed) *(uint32_t*)(node->machine_code + node->machine_code_len - 4) = 0x0;
+                    else *(uint32_t*)(node->machine_code + node->machine_code_len - 4) = (uint32_t)expr_cont.addr;
                     *(uint32_t*)(node->machine_code + node->machine_code_len - real_imm_sz - 4) = disp32;
                 }
 
@@ -258,8 +258,8 @@ void resolve_labels() {
             int offset = 0;
             for (int j = 0; j < node->u64.entries_len; ++j) {
                 if (node->u64.entries[j].type == U64_EXPR) {
-                    uint64_t val = resolve_expr(node->u64.entries[j].expr, node->u64.pc + offset, node->line);
-                    *(uint64_t*)(node->machine_code + offset) = val;
+                    resolve_expr_cont expr_cont = resolve_expr(node->u64.entries[j].expr, node->u64.pc + offset, node->line);
+                    *(uint64_t*)(node->machine_code + offset) = expr_cont.addr;
                 }
                 offset += sizeof(uint64_t);
             }
@@ -291,20 +291,21 @@ void resolve_labels() {
     }
 }
 
-uint64_t resolve_expr(Expr expr, uint64_t pc, int line){
+resolve_expr_cont resolve_expr(Expr expr, uint64_t pc, int line){
 
     static char buffer[1024] = {0}; // for eval_expr
     buffer[0] = 0;
     int bi = 0;
     uint64_t addr; // label
+    uint8_t has_extern_lab = 0;
 
     for(int i = 0; i < expr.count; i++){
         switch(expr.tokens[i].type){
             case T_LAB: {
                 if(expr.tokens[i].value[0] == '.') { fprintf(stderr, "AmmAsm:%d: can't use local lab in expr\n", line); exit(1);}
-                addr = find_lab_addr(expr.tokens[i].value);
-                if(addr == (uint64_t)-1){ fprintf(stderr, "AmmAsm:%d: symbol \"%s\" undefined\n", line, expr.tokens[i].value); exit(1); }
-                if(addr == (uint64_t)-2) return (uint64_t)-2; 
+                addr = find_lab_addr(expr.tokens[i].value).addr;
+                has_extern_lab = find_lab_addr(expr.tokens[i].value).has_externed; // twice but i will fix later... or not...
+                if(addr == (uint64_t)-1){ fprintf(stderr, "AmmAsm:%d: symbol \"%s\" undefined\n", line, expr.tokens[i].value); exit(1); } 
                 bi += snprintf(buffer + bi, 1024 - bi, "%lu", addr);
                 break;
             }
@@ -329,5 +330,5 @@ uint64_t resolve_expr(Expr expr, uint64_t pc, int line){
         }
     }
 
-    return (uint64_t)eval_expr(buffer);
+    return (resolve_expr_cont){ .addr = (uint64_t)eval_expr(buffer), .has_externed = has_extern_lab};
 }

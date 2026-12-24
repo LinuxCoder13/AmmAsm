@@ -330,7 +330,7 @@ int LEXER(FILE* fl) {
                     }
                 }
                 clean_expr[k] = '\0';
-                str_tolower(clean_expr);
+
                 add_token(T_ADDR_EXPR, clean_expr, line);
                 continue;
             }

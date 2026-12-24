@@ -26,7 +26,7 @@ extern int get_signed_imm_size_(int64_t imm);
 extern int get_unsigned_imm_size_(uint64_t imm);
 extern int get_lab_indx(const uint8_t* lab);
 extern const char* get_label_from_expr(Expr expr);
-extern uint64_t find_lab_addr(const uint8_t* name);
+extern resolve_expr_cont find_lab_addr(const uint8_t* name);
 extern uint8_t externed_label(const uint8_t* name);
 extern uint64_t find_sec_addr(const uint8_t* name);
 extern uint8_t find_reg64_index(const char *r); 

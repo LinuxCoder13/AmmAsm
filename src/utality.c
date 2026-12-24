@@ -76,8 +76,8 @@ int expr_label_count(Expr *e) {
 }
 
 void resolve_imm(AST* node, int expr_idx, int imm_size) {
-    uint64_t tmp = resolve_expr(node->ins.operands[expr_idx].expr, node->ins.pc, node->line);
-    uint64_t val = (tmp == (uint64_t)-2) ? 0 : tmp;
+    resolve_expr_cont expr_cont = resolve_expr(node->ins.operands[expr_idx].expr, node->ins.pc, node->line);
+    uint64_t val = (expr_cont.has_externed) ? 0 : expr_cont.addr;
 
     int offset = node->machine_code_len - imm_size;
 
@@ -121,15 +121,16 @@ const char* get_label_from_expr(Expr expr){
 }
 
 
-uint64_t find_lab_addr(const uint8_t* name){
+resolve_expr_cont find_lab_addr(const uint8_t* name){
     for (int j = 0; j < ast_len; j++) {
         if (ast[j].type == AST_LABEL && !strcmp(ast[j].label.name, name)) {
-            return ast[j].label.vadress;
+            return (resolve_expr_cont){ .addr = ast[j].label.vadress, .has_externed = 0 };
         }
     }
 
-    uint8_t result = externed_label(name);
-    return result ? (uint64_t)-2 : (uint64_t)-1;
+    uint8_t is_extern = externed_label(name);
+    return is_extern ? (resolve_expr_cont){ .addr = 0x0, .has_externed = 1 } :
+                       (resolve_expr_cont){ .addr = -1,  .has_externed = 0 };
 }
 
 uint8_t externed_label(const uint8_t* name){

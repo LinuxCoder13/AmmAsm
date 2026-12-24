@@ -59,9 +59,9 @@ void handl_pipeline(int argc, char **argv){
         exit(0);
     }
 
-    uint8_t *text = malloc(256 * 1024);
     int textsize = 0; // len
-    int textcap  = 256 * 1024; // cap
+    int textcap  = 4 * 1024; // cap
+    uint8_t *text = malloc(textcap);
 
     int flsz = 0;
  

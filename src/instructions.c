@@ -119,6 +119,7 @@ const char *CMDS[] = {
     "ctesto", 
     "ctests", 
     "ctestt", 
+    "ctestz",
     "cwd",
     "cwde",
     "dec",
@@ -468,6 +469,7 @@ const char *short_imm_instructions[] = {
     "ctesto", 
     "ctests", 
     "ctestt", 
+    "ctestz",
     "or", "sbb", "sub", "test", "xor", NULL
 };
 
