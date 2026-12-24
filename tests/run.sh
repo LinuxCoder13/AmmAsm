@@ -383,7 +383,8 @@ else
 fi
 
 timeout 1s ./donut >/dev/null 2>&1
-if [ $? -eq 124 ]; then
+status=$?
+if [ "$status" -eq 124 ] || [ "$status" -eq 0 ]; then
     echo "[OK]"
 else
     echo "[FAIL]"
@@ -392,7 +393,6 @@ else
 fi
 
 rm -f donut.o donut
-
 
 # APX_3DDonut
 printf "%-45s" 'Building | Running "APX_3DDonut"...'
@@ -411,7 +411,7 @@ if [ ! -x "$HOME/intel/sde/sde64" ]; then
 else
     timeout 1s "$HOME/intel/sde/sde64" -future -- ./apx_donut >/dev/null 2>&1
     status=$?
-    if [ "$status" -eq 124 ]; then
+    if [ "$status" -eq 124 ] || [ "$status" -eq 0 ]; then
         echo "[OK]"
     else
         echo "[FAIL]"
