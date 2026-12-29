@@ -1344,15 +1344,29 @@ uint8_t encode_xchg_reg_reg(uint8_t *mash_code, uint8_t dest_idx, uint8_t src_id
     }
 
     // rax, eax, ax
-    if(rm == 0 && sz != 8 && !is_apx){ /* APX does not support this form. Useing REX2. */
+    if ((sz != 8 && rm == 0 || reg == 0) && !(rm == 0 && reg == 0 && sz == 32)) { 
+        // skiping `xchg eax, eax` because it encodes same as `nop` but nop does nothing 
+        // while xchg eax, eax zeroes high 32 bit of RAX, so encoding it as 87 C0 
         uint8_t rex3 = 0;
+        uint8_t other = rm == 0 ? reg : rm;
         opcode = 0x90; 
-        opcode += (reg & 7);
+        opcode += (other & 7);
 
         if (sz == 64) rex3 |= REX_BASE | REX_W;
-        if (reg >= 8) rex3 |= REX_BASE | REX_B;
+        if ((other >> 3) & 1) rex3 |= REX_BASE | REX_B;
+        if (is_apx){
+            if(CHECK_REX_BASE(rex3)) rex3 = CLEAR_REX_BASE(rex3);
+            if((other >> 4)  & 1)rex3 |= REX2_B4;
+        }
 
-        if(rex3) mash_code[pos++] = rex3;
+        if(is_apx){
+            mash_code[pos++] = rex2;
+            mash_code[pos++] = rex3;
+        }
+
+        else{
+            if (rex3) mash_code[pos++] = rex3;     
+        } 
         mash_code[pos++] = opcode;
         return pos;
     }
